@@ -67,6 +67,9 @@ details>summary{cursor:pointer;color:var(--muted);margin:18px 0 10px;font-weight
 .vault{color:var(--muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px}
 .switch{display:inline-flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;user-select:none}
 .switch input{width:18px;height:18px;accent-color:var(--accent)}
+.p1{background:var(--bad-bg);color:var(--bad)}.p2{background:var(--warn-bg);color:var(--warn)}.p3{background:var(--info-bg);color:var(--info)}
+.tag{color:var(--info);font-size:13px}
+.metaedit{margin:8px 0}.metaedit input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px;flex:1;min-width:160px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.on{opacity:1}
 @media (max-width:760px){.grid{grid-template-columns:1fr}.people{position:static}}
@@ -209,7 +212,8 @@ async function adminBoot(){
       unshared:i=>!i.shared&&!["done","dropped"].includes(i.status),
       closed:i=>["done","dropped"].includes(i.status)};
     const labels={updates:"Needs attention",shared:"Shared",unshared:p.slug==="mine"?"Open":"Not shared",closed:"Closed"};
-    const list=mine.filter(tabs[S.tab]).filter(i=>!q||(i.vault_text+" "+(i.title||"")).toLowerCase().includes(q));
+    const list=mine.filter(tabs[S.tab]).filter(i=>!q||(i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q))
+      .sort((a,b)=>(a.priority||9)-(b.priority||9));
     const totalUnread=people.reduce((a,x)=>a+x.unread_count,0);
     app.replaceChildren(
       h("header",{class:"top"},h("div",{},h("h1",{text:"Team follow-ups"}),h("p",{class:"sub",text:`${totalUnread} unread update${totalUnread===1?"":"s"} · nothing is visible to a person until you share it`})),
@@ -236,6 +240,17 @@ async function adminBoot(){
       try{await call("share",{item_id:i.id,shared:shareBox.checked,title:titleTa.value});toast(shareBox.checked?"Shared":"Hidden from them");await load()}
       catch(e){toast("Could not save");shareBox.checked=!shareBox.checked;shareBox.disabled=false}});
     const ta=h("textarea",{placeholder:"Reply to them…","aria-label":"Reply"});
+    let metaEdit=null;
+    if("tags" in i){ // priority and tags: saved here, written into the vault line by the morning sync
+      const pr=h("select",{"aria-label":"Priority"},[["","No priority"],["1","P1 · high"],["2","P2 · medium"],["3","P3 · low"]].map(([v,t])=>h("option",{value:v,text:t,selected:String(i.priority||"")===v})));
+      const tg=h("input",{type:"text","aria-label":"Tags",placeholder:"Tags, e.g. capital, itau",value:(i.tags||[]).join(", ")});
+      const save=async()=>{const tags=tg.value.split(/[,\s]+/).filter(Boolean);
+        if(String(i.priority||"")===pr.value&&tags.join(",")===(i.tags||[]).join(","))return;
+        try{await call("set_meta",{item_id:i.id,priority:pr.value||null,tags});toast("Saved · reaches the vault at the next morning sync");await load()}catch(e){toast("Could not save")}};
+      pr.addEventListener("change",save);tg.addEventListener("change",save);
+      tg.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();tg.blur()}});
+      metaEdit=h("div",{class:"row metaedit"},pr,tg);
+    }
     const act=async(fn,ok)=>{try{await fn();toast(ok);await load()}catch(e){toast("Could not save")}};
     const statusBtns=h("div",{class:"row"},
       i.status==="done_proposed"?h("button",{class:"primary",onclick:()=>act(()=>call("set_status",{item_id:i.id,status:"done"}),"Marked done"),text:"Approve done"}):null,
@@ -245,11 +260,15 @@ async function adminBoot(){
     return h("article",{class:"card"},
       h("div",{class:"meta",style:"margin-bottom:8px"},h("span",{class:`pill s-${i.status}`,text:T.en.st[i.status]||i.status}),
         Seen.isNew(i)?h("span",{class:"pill new",text:"New"}):null,
+        i.priority?h("span",{class:`pill p${i.priority}`,text:"P"+i.priority}):null,
+        (i.tags||[]).map(t=>h("span",{class:"tag",text:"#"+t})),
+        i.meta_pending?h("span",{title:"Written into your vault at the next morning sync",text:"· vault sync pending"}):null,
         i.jf_unread?h("span",{class:"pill new",text:"New update"}):null,
         i.created_at?h("span",{title:"First added to your vault list",text:"added "+fmtDate(i.created_at,"en")}):null,
         i.last_update_at?h("span",{text:"updated "+fmtDT(i.last_update_at,"en")}):null,
         i.title_local&&i.shared?h("span",{text:"translated"}):null),
       h("p",{class:"vault",text:"Your list: "+i.vault_text}),
+      metaEdit,
       own?null:i.shared?h("p",{class:"item-title",text:i.title}):h("details",{},h("summary",{text:"Edit what they will see (optional)"}),titleTa),
       own?null:h("label",{class:"switch"},shareBox,i.shared?"Shared with "+(S.data.people.find(x=>x.slug===i.person_slug)?.name||""):"Share"),
       i.updates.length?h("div",{class:"thread"},i.updates.map(u=>msg(u,T.en,true))):null,
