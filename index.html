@@ -92,7 +92,13 @@ const T = {
       newItem:"Nuevo",since:"Compartido el",closed:"Tema cerrado.",
       st:{open:"Abierto",in_progress:"En curso",blocked:"Bloqueado",needs_jf:"Necesito a JF",done_proposed:"Terminado (espera a JF)",done:"Terminado",dropped:"Cancelado"},
       sys:{done:"JF confirmó que está terminado.",open:"JF reabrió el tema.",dropped:"JF canceló el tema.",in_progress:"Estado: en curso.",blocked:"Estado: bloqueado.",needs_jf:"Estado: necesita a JF.",done_proposed:"Estado: terminado, espera a JF."}},
-  en:{st:{open:"Open",in_progress:"In progress",blocked:"Blocked",needs_jf:"Needs you",done_proposed:"Done? (approve)",done:"Done",dropped:"Dropped"}}
+  en:{hello:n=>`Hello, ${n}`,sub:"Topics you have open with me. Post an update on each one whenever there is news.",
+      none:"Nothing shared with you right now.",write:"Write an update…",send:"Send",
+      keep:"Keep status",you:"You",jf:"JF",done:"Closed",due:"Due",sent:"Update sent",
+      bad:"This link is invalid or expired. Ask JF for a new one.",err:"Could not send. Please try again.",
+      newItem:"New",since:"Shared on",closed:"Item closed.",
+      sys:{done:"JF confirmed it is done.",open:"JF reopened the item.",dropped:"JF dropped the item.",in_progress:"Status: in progress.",blocked:"Status: blocked.",needs_jf:"Status: needs JF.",done_proposed:"Status: done, waiting for JF."},
+      st:{open:"Open",in_progress:"In progress",blocked:"Blocked",needs_jf:"Needs you",done_proposed:"Done? (approve)",done:"Done",dropped:"Dropped"}}
 };
 const $ = (s,el=document)=>el.querySelector(s);
 const h = (tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(v==null||v===false)continue;if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="text")e.textContent=v;else e.setAttribute(k,v===true?"":v)}for(const k of kids.flat()){if(k==null||k===false)continue;e.append(k.nodeType?k:document.createTextNode(String(k)))}return e};
@@ -177,7 +183,17 @@ function msg(u,L,adminView){
 }
 
 /* ---------------- JF admin view ---------------- */
+// "New" = an item JF has not yet seen on his list. Seen ids are kept in this
+// browser; items that reached the portal before NEW_SINCE count as seen.
+const NEW_SINCE="2026-12-07T00:00:00Z";
+const Seen={ids:new Set(),fresh:new Set(),
+  load(){try{this.ids=new Set(JSON.parse(localStorage.getItem("equipe_seen")||"[]"))}catch(e){}},
+  isNew(i){return this.fresh.has(i.id)||(!this.ids.has(i.id)&&i.created_at>=NEW_SINCE)},
+  mark(list){let ch=false;for(const i of list)if(!this.ids.has(i.id)){if(i.created_at>=NEW_SINCE)this.fresh.add(i.id);this.ids.add(i.id);ch=true}
+    if(ch)try{localStorage.setItem("equipe_seen",JSON.stringify([...this.ids]))}catch(e){}}};
+const langName=l=>l==="es"?"Spanish":l==="en"?"English":"Portuguese";
 async function adminBoot(){
+  Seen.load();
   const app=$("#app");const S={person:null,tab:"updates",q:"",data:null};
   try{const s=JSON.parse(localStorage.getItem("equipe_admin")||"{}");Object.assign(S,{person:s.person||null,tab:s.tab||"updates"})}catch(e){}
   const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({person:S.person,tab:S.tab}))}catch(e){}};
@@ -188,7 +204,7 @@ async function adminBoot(){
     const p=people.find(x=>x.slug===S.person)||people[0];
     const mine=items.filter(i=>i.person_slug===p.slug);
     const q=S.q.toLowerCase();
-    const tabs={updates:i=>i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status),
+    const tabs={updates:i=>Seen.isNew(i)||i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status),
       shared:i=>i.shared&&!["done","dropped"].includes(i.status),
       unshared:i=>!i.shared&&!["done","dropped"].includes(i.status),
       closed:i=>["done","dropped"].includes(i.status)};
@@ -201,14 +217,16 @@ async function adminBoot(){
       h("div",{class:"grid"},
         h("nav",{class:"people","aria-label":"Direct reports"},people.map(x=>h("button",{class:"person"+(x.slug===p.slug?" active":""),onclick:()=>{S.person=x.slug;save();render()}},
           h("span",{},x.name,h("small",{text:`${x.role} · ${x.shared_count}/${x.open_count} shared`})),
-          h("span",{class:"counts"},x.unread_count?h("span",{class:"pill new",text:String(x.unread_count)}):null)))),
+          h("span",{class:"counts"},(n=>n?h("span",{class:"pill new",text:n+" new"}):null)(items.filter(i=>i.person_slug===x.slug&&!["done","dropped"].includes(i.status)&&Seen.isNew(i)).length),
+            x.unread_count?h("span",{class:"pill new",title:"unread updates",text:String(x.unread_count)}):null)))),
         h("section",{},
           h("div",{class:"row",style:"justify-content:space-between;margin-bottom:10px"},
-            h("div",{},h("strong",{text:p.name}),h("span",{class:"sub",text:` · ${p.lang==="es"?"Spanish":"Portuguese"} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
+            h("div",{},h("strong",{text:p.name}),h("span",{class:"sub",text:` · ${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
             h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"})),
           h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()},text:`${labels[k]} (${mine.filter(tabs[k]).length})`})),
             h("input",{type:"search",placeholder:"Search",value:S.q,"aria-label":"Search",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}})),
           list.length?list.map(adminCard):h("p",{class:"empty",text:"Nothing here."}))));
+    Seen.mark(list);
   }
   function adminCard(i){
     const titleTa=h("textarea",{"aria-label":"What they will see"},i.title||i.vault_text);
@@ -225,7 +243,9 @@ async function adminBoot(){
       i.jf_unread?h("button",{class:"ghost",onclick:()=>act(()=>call("mark_read",{item_id:i.id}),"Marked read"),text:"Mark read"}):null);
     return h("article",{class:"card"},
       h("div",{class:"meta",style:"margin-bottom:8px"},h("span",{class:`pill s-${i.status}`,text:T.en.st[i.status]||i.status}),
+        Seen.isNew(i)?h("span",{class:"pill new",text:"New"}):null,
         i.jf_unread?h("span",{class:"pill new",text:"New update"}):null,
+        i.created_at?h("span",{title:"First added to your vault list",text:"added "+fmtDate(i.created_at,"en")}):null,
         i.last_update_at?h("span",{text:"updated "+fmtDT(i.last_update_at,"en")}):null,
         i.title_local&&i.shared?h("span",{text:"translated"}):null),
       h("p",{class:"vault",text:"Your list: "+i.vault_text}),
