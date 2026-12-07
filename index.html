@@ -197,42 +197,56 @@ const Seen={ids:new Set(),fresh:new Set(),
 const langName=l=>l==="es"?"Spanish":l==="en"?"English":"Portuguese";
 async function adminBoot(){
   Seen.load();
-  const app=$("#app");const S={person:null,tab:"updates",q:"",data:null};
-  try{const s=JSON.parse(localStorage.getItem("equipe_admin")||"{}");Object.assign(S,{person:s.person||null,tab:s.tab||"updates"})}catch(e){}
-  const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({person:S.person,tab:S.tab}))}catch(e){}};
+  const app=$("#app");const S={person:null,tab:"updates",q:"",data:null,f:{pr:"",st:"",tag:""}};
+  try{const s=JSON.parse(localStorage.getItem("equipe_admin")||"{}");Object.assign(S,{person:s.person||null,tab:s.tab||"updates",f:Object.assign(S.f,s.f||{})})}catch(e){}
+  const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({person:S.person,tab:S.tab,f:S.f}))}catch(e){}};
   async function load(){try{S.data=await call("admin_list")}catch(e){app.replaceChildren(h("p",{class:"empty err",text:"Could not load: "+e.message}));return}
     if(!S.person&&S.data.people[0])S.person=S.data.people[0].slug;render()}
   function render(){
     const {people,items}=S.data;
-    const p=people.find(x=>x.slug===S.person)||people[0];
-    const mine=items.filter(i=>i.person_slug===p.slug);
+    const all=S.person==="all";
+    const p=all?{slug:"all",name:"Everyone",lang:""}:(people.find(x=>x.slug===S.person)||people[0]);
+    const pname=Object.fromEntries(people.map(x=>[x.slug,x.name]));
+    const scope=items.filter(i=>all?pname[i.person_slug]:i.person_slug===p.slug);
+    const F=S.f;
+    const mine=scope.filter(i=>(!F.pr||(F.pr==="none"?!i.priority:String(i.priority)===F.pr))&&(!F.st||(F.st==="unread"?i.jf_unread:i.status===F.st))&&(!F.tag||(i.tags||[]).includes(F.tag)));
+    const allTags=[...new Set(scope.flatMap(i=>i.tags||[]))].sort();
     const q=S.q.toLowerCase();
-    const tabs={updates:i=>Seen.isNew(i)||i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status),
+    const tabs={any:i=>true,updates:i=>Seen.isNew(i)||i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status),
       shared:i=>i.shared&&!["done","dropped"].includes(i.status),
       unshared:i=>!i.shared&&!["done","dropped"].includes(i.status),
       closed:i=>["done","dropped"].includes(i.status)};
-    const labels={updates:"Needs attention",shared:"Shared",unshared:p.slug==="mine"?"Open":"Not shared",closed:"Closed"};
-    const list=mine.filter(tabs[S.tab]).filter(i=>!q||(i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q))
+    const labels={any:"All",updates:"Needs attention",shared:"Shared",unshared:p.slug==="mine"?"Open":"Not shared",closed:"Closed"};
+    const sel=(label,key,opts)=>h("select",{"aria-label":label,onchange:e=>{F[key]=e.target.value;save();render()}},
+      opts.map(([v,t])=>h("option",{value:v,text:t,selected:F[key]===v})));
+    const filters=h("div",{class:"row",style:"margin-bottom:12px"},
+      sel("Priority","pr",[["","Any priority"],["1","P1"],["2","P2"],["3","P3"],["none","No priority"]]),
+      sel("Status","st",[["","Any status"],["unread","Unread updates"],...Object.entries(T.en.st)]),
+      sel("Tag","tag",[["","Any tag"],...allTags.map(t=>[t,"#"+t])]),
+      (F.pr||F.st||F.tag)?h("button",{class:"ghost",onclick:()=>{S.f={pr:"",st:"",tag:""};save();render()},text:"Clear filters"}):null);
+    const list=mine.filter(tabs[S.tab]||tabs.any).filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q))
       .sort((a,b)=>(a.priority||9)-(b.priority||9));
     const totalUnread=people.reduce((a,x)=>a+x.unread_count,0);
     app.replaceChildren(
       h("header",{class:"top"},h("div",{},h("h1",{text:"Team follow-ups"}),h("p",{class:"sub",text:`${totalUnread} unread update${totalUnread===1?"":"s"} · nothing is visible to a person until you share it`})),
         h("button",{class:"ghost",onclick:load,text:"Refresh"})),
       h("div",{class:"grid"},
-        h("nav",{class:"people","aria-label":"Direct reports"},people.map(x=>h("button",{class:"person"+(x.slug===p.slug?" active":""),onclick:()=>{S.person=x.slug;save();render()}},
+        h("nav",{class:"people","aria-label":"Direct reports"},h("button",{class:"person"+(all?" active":""),onclick:()=>{S.person="all";save();render()}},
+          h("span",{},"Everyone",h("small",{text:"All people, with the filters below"}))),people.map(x=>h("button",{class:"person"+(x.slug===p.slug?" active":""),onclick:()=>{S.person=x.slug;save();render()}},
           h("span",{},x.name,h("small",{text:`${x.role} · ${x.shared_count}/${x.open_count} shared`})),
           h("span",{class:"counts"},(n=>n?h("span",{class:"pill new",text:n+" new"}):null)(items.filter(i=>i.person_slug===x.slug&&!["done","dropped"].includes(i.status)&&Seen.isNew(i)).length),
             x.unread_count?h("span",{class:"pill new",title:"unread updates",text:String(x.unread_count)}):null)))),
         h("section",{},
           h("div",{class:"row",style:"justify-content:space-between;margin-bottom:10px"},
-            h("div",{},h("strong",{text:p.name}),h("span",{class:"sub",text:` · ${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
-            p.slug==="mine"?h("span",{class:"sub",text:"Mirror of your Organizer lists · Mark done ticks the vault at the next morning sync"}):h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"})),
+            h("div",{},h("strong",{text:p.name}),all?h("span",{class:"sub",text:` · ${list.length} item${list.length===1?"":"s"}`}):h("span",{class:"sub",text:` · ${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
+            all?null:p.slug==="mine"?h("span",{class:"sub",text:"Mirror of your Organizer lists · Mark done ticks the vault at the next morning sync"}):h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"})),
           h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()},text:`${labels[k]} (${mine.filter(tabs[k]).length})`})),
-            h("input",{type:"search",placeholder:"Search",value:S.q,"aria-label":"Search",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}})),
-          list.length?list.map(adminCard):h("p",{class:"empty",text:"Nothing here."}))));
+            h("input",{type:"search",placeholder:"Search text, #tag or person",value:S.q,"aria-label":"Search",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}})),
+          filters,
+          list.length?list.map(i=>adminCard(i,all?pname[i.person_slug]:null)):h("p",{class:"empty",text:"Nothing here."}))));
     Seen.mark(list);
   }
-  function adminCard(i){
+  function adminCard(i,who){
     const own=i.person_slug==="mine"; // JF's own to-dos: mirror of the Organizer lists, nothing to share
     const titleTa=h("textarea",{"aria-label":"What they will see"},i.title||i.vault_text);
     const shareBox=h("input",{type:"checkbox",checked:i.shared});
@@ -259,6 +273,7 @@ async function adminBoot(){
       i.jf_unread?h("button",{class:"ghost",onclick:()=>act(()=>call("mark_read",{item_id:i.id}),"Marked read"),text:"Mark read"}):null);
     return h("article",{class:"card"},
       h("div",{class:"meta",style:"margin-bottom:8px"},h("span",{class:`pill s-${i.status}`,text:T.en.st[i.status]||i.status}),
+        who?h("strong",{text:who}):null,
         Seen.isNew(i)?h("span",{class:"pill new",text:"New"}):null,
         i.priority?h("span",{class:`pill p${i.priority}`,text:"P"+i.priority}):null,
         (i.tags||[]).map(t=>h("span",{class:"tag",text:"#"+t})),
