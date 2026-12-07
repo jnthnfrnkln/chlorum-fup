@@ -270,13 +270,14 @@ async function adminBoot(){
         try{await call("set_meta",{item_id:i.id,priority:pr.value||null,tags});toast("Saved · reaches the vault at the next morning sync");await load()}catch(e){toast("Could not save")}};
       pr.addEventListener("change",save);tg.addEventListener("change",save);
       tg.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();tg.blur()}});
-      metaEdit=h("div",{class:"row metaedit"},pr,tg);
+      const stSel=h("select",{"aria-label":"Status"},Object.entries(T.en.st).map(([v,t])=>h("option",{value:v,text:t,selected:i.status===v})));
+      stSel.addEventListener("change",()=>act(()=>call("set_status",{item_id:i.id,status:stSel.value}),
+        stSel.value==="done"?"Done · ticked in the vault at the next morning sync":"Status saved"));
+      metaEdit=h("div",{class:"row metaedit"},stSel,pr,tg);
     }
     const act=async(fn,ok)=>{try{await fn();toast(ok);await load()}catch(e){toast("Could not save")}};
     const statusBtns=h("div",{class:"row"},
       i.status==="done_proposed"?h("button",{class:"primary",onclick:()=>act(()=>call("set_status",{item_id:i.id,status:"done"}),"Marked done"),text:"Approve done"}):null,
-      !["done","dropped"].includes(i.status)?h("button",{onclick:()=>act(()=>call("set_status",{item_id:i.id,status:"done"}),"Marked done"),text:"Mark done"}):null,
-      ["done","dropped","done_proposed"].includes(i.status)?h("button",{onclick:()=>act(()=>call("set_status",{item_id:i.id,status:"open"}),"Reopened"),text:"Reopen"}):null,
       i.jf_unread?h("button",{class:"ghost",onclick:()=>act(()=>call("mark_read",{item_id:i.id}),"Marked read"),text:"Mark read"}):null);
     return h("article",{class:"card"},
       h("div",{class:"meta",style:"margin-bottom:8px"},h("span",{class:`pill s-${i.status}`,text:T.en.st[i.status]||i.status}),
