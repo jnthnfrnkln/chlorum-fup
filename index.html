@@ -84,7 +84,36 @@ details>summary{cursor:pointer;color:var(--muted);margin:18px 0 10px;font-weight
 button.linkish{border:0;background:none;padding:0;min-height:0;font-weight:inherit;text-align:left;color:inherit;cursor:pointer}button.linkish:hover{text-decoration:underline}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.on{opacity:1}
-@media (max-width:760px){.grid{grid-template-columns:1fr}.people{position:static}}
+@media (max-width:760px){.grid{grid-template-columns:1fr}.people{position:static}
+  /* phones: 16px controls (no iOS zoom on focus), people and tabs as one swipeable row */
+  input,select,textarea,button{font-size:16px}
+  .wrap{padding:14px 12px 60px}
+  .people{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px 6px;-webkit-overflow-scrolling:touch}
+  .people::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+  .person{width:auto;flex:0 0 auto;margin:0;padding:6px 12px;min-height:40px;gap:6px}
+  .person small{display:none}
+  .people hr.sep{border:0;border-left:1px solid var(--line);margin:4px 2px;flex:0 0 auto;align-self:stretch}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-12px;margin-right:-12px;padding:0 12px}
+  .tabs button{flex:0 0 auto}
+  .row>.tabs{margin:0;padding:0}
+  .card{padding:13px}
+  .mbox{position:fixed;left:12px;right:12px;top:auto;bottom:12px;max-height:60vh;min-width:0}
+  /* table becomes stacked rows; the header row becomes sort chips */
+  .tablewrap{padding:8px;overflow:visible}
+  .grid-table,.grid-table tbody{display:block}
+  .grid-table thead tr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .grid-table th{position:static;border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:var(--bg)}
+  .grid-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+  .grid-table td{border:0;padding:0;min-width:0}
+  .grid-table td.c-item{grid-column:1/-1;font-weight:600}
+  .grid-table td.c-who{grid-column:1/-1;color:var(--muted);font-size:13px;order:-1}
+  .grid-table td.c-tags,.grid-table td.c-added,.grid-table td.c-updated,.grid-table td.c-shared{font-size:13px;color:var(--muted)}
+  .grid-table td.c-added::before,.grid-table td.c-updated::before,.grid-table td.c-shared::before{content:attr(data-label) ": "}
+  .grid-table td:empty{display:none}
+  .grid-table select{width:100%;min-height:38px}
+  .grid-table tr.detail{display:block;padding:0}.grid-table tr.detail td{display:block}
+  .itemcell{min-width:0}
+}
 </style>
 </head>
 <body>
@@ -252,6 +281,7 @@ async function adminBoot(){
       d.addEventListener("toggle",()=>{if(d.open)S.open=key;else if(S.open===key)S.open=null});return d};
     const anyF=F.pr.length||F.st.length||F.tag.length||F.who.length;
     const filters=h("div",{class:"row",style:"margin-bottom:12px"},
+      h("input",{type:"search",placeholder:"Search text, #tag or person",value:S.q,"aria-label":"Search",style:"flex:1 1 220px",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}}),
       all?msel("Person","who",navOrder(people).filter(x=>typeof x==="object").map(x=>[x.slug,x.slug==="mine"?"Me":x.name])):null,
       msel("Priority","pr",[["1","P1"],["2","P2"],["3","P3"],["none","No priority"]]),
       msel("Status","st",[["unread","Unread updates"],...Object.entries(T.en.st)]),
@@ -282,10 +312,11 @@ async function adminBoot(){
             h("div",{},h("strong",{text:p.name}),all?h("span",{class:"sub",text:` · ${list.length} item${list.length===1?"":"s"}`}):h("span",{class:"sub",text:` · ${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
             all?null:p.slug==="mine"?h("span",{class:"sub",text:"Mirror of your Organizer lists · Mark done ticks the vault at the next morning sync"}):h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"})),
           h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()},text:`${labels[k]} (${mine.filter(tabs[k]).length})`})),
-            h("input",{type:"search",placeholder:"Search text, #tag or person",value:S.q,"aria-label":"Search",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}})),
+          ),
           filters,
           !list.length?h("p",{class:"empty",text:"Nothing here."}):S.view==="table"?table(list,all,COLS):list.map(i=>adminCard(i,all?pname[i.person_slug]:null)))));
     Seen.mark(list);
+    if(S.shownPerson!==S.person){S.shownPerson=S.person;const a=$(".person.active");if(a&&matchMedia("(max-width:760px)").matches)a.scrollIntoView({inline:"center",block:"nearest"})}
   }
   // Table view: click a header to add it to the sort (asc, then desc, then off); several columns sort in the order clicked.
   function table(list,all,COLS){
@@ -310,7 +341,7 @@ async function adminBoot(){
         added:()=>h("td",{class:"nowrap",text:fmtDate(i.created_at,"en")}),
         updated:()=>h("td",{class:"nowrap",text:i.last_update_at?fmtDate(i.last_update_at,"en"):""}),
         shared:()=>h("td",{text:i.shared?"Yes":""})};
-      rows.push(h("tr",{class:open?"open":""},cols.map(k=>cell[k]())));
+      rows.push(h("tr",{class:open?"open":""},cols.map(k=>{const td=cell[k]();td.dataset.label=COLS[k].t;td.classList.add("c-"+k);return td})));
       if(open)rows.push(h("tr",{class:"detail"},h("td",{colspan:String(cols.length)},adminCard(i,all?COLS.who.v(i):null))));
     }
     return h("div",{class:"tablewrap"},
