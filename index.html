@@ -70,6 +70,18 @@ details>summary{cursor:pointer;color:var(--muted);margin:18px 0 10px;font-weight
 .p1{background:var(--bad-bg);color:var(--bad)}.p2{background:var(--warn-bg);color:var(--warn)}.p3{background:var(--info-bg);color:var(--info)}
 .tag{color:var(--info);font-size:13px}
 .metaedit{margin:8px 0}.metaedit input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px;flex:1;min-width:160px}
+.msel{position:relative}.msel>summary{list-style:none;cursor:pointer;margin:0;font-weight:500;color:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px;display:flex;align-items:center;background:var(--bg)}
+.msel>summary::-webkit-details-marker{display:none}.msel[open]>summary{outline:2px solid var(--accent)}
+.mbox{position:absolute;z-index:5;top:calc(100% + 4px);left:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:200px;max-height:320px;overflow:auto;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+.mbox label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer}.mbox label:hover{background:var(--chip)}
+.grid>section{min-width:0}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.grid-table{width:100%;border-collapse:collapse;font-size:14px}.grid-table th,.grid-table td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.grid-table th{position:sticky;top:0;background:var(--surface);font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);white-space:nowrap}
+.grid-table th.sortable{cursor:pointer;user-select:none}.grid-table th[aria-sort=ascending],.grid-table th[aria-sort=descending]{color:var(--ink)}
+.grid-table select{min-height:32px;padding:4px 6px;font-size:13px}.grid-table tr.open td{background:var(--chip)}.grid-table tr.detail td{padding:8px 0}
+.itemcell{min-width:240px}.nowrap{white-space:nowrap}
+button.linkish{border:0;background:none;padding:0;min-height:0;font-weight:inherit;text-align:left;color:inherit;cursor:pointer}button.linkish:hover{text-decoration:underline}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.on{opacity:1}
 @media (max-width:760px){.grid{grid-template-columns:1fr}.people{position:static}}
@@ -204,9 +216,13 @@ function navOrder(people){
 const langName=l=>l==="es"?"Spanish":l==="en"?"English":"Portuguese";
 async function adminBoot(){
   Seen.load();
-  const app=$("#app");const S={person:null,tab:"updates",q:"",data:null,f:{pr:"",st:"",tag:""}};
-  try{const s=JSON.parse(localStorage.getItem("equipe_admin")||"{}");Object.assign(S,{person:s.person||null,tab:s.tab||"updates",f:Object.assign(S.f,s.f||{})})}catch(e){}
-  const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({person:S.person,tab:S.tab,f:S.f}))}catch(e){}};
+  const app=$("#app");const S={person:null,tab:"updates",q:"",data:null,f:{pr:[],st:[],tag:[],who:[]},view:"cards",sort:[],open:null,exp:null};
+  document.addEventListener("click",e=>{if(!e.target.closest(".msel"))document.querySelectorAll("details.msel[open]").forEach(d=>d.open=false)});
+  const arr=v=>Array.isArray(v)?v:v?[v]:[];
+  try{const s=JSON.parse(localStorage.getItem("equipe_admin")||"{}");const f=s.f||{};
+    Object.assign(S,{person:s.person||null,tab:s.tab||"updates",view:s.view==="table"?"table":"cards",sort:Array.isArray(s.sort)?s.sort:[],
+      f:{pr:arr(f.pr),st:arr(f.st),tag:arr(f.tag),who:arr(f.who)}})}catch(e){}
+  const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({person:S.person,tab:S.tab,f:S.f,view:S.view,sort:S.sort}))}catch(e){}};
   async function load(){try{S.data=await call("admin_list")}catch(e){app.replaceChildren(h("p",{class:"empty err",text:"Could not load: "+e.message}));return}
     if(!S.person&&S.data.people[0])S.person=(S.data.people.find(x=>x.slug==="mine")||S.data.people[0]).slug;render()}
   function render(){
@@ -216,7 +232,10 @@ async function adminBoot(){
     const pname=Object.fromEntries(people.map(x=>[x.slug,x.name]));
     const scope=items.filter(i=>all?pname[i.person_slug]:i.person_slug===p.slug);
     const F=S.f;
-    const mine=scope.filter(i=>(!F.pr||(F.pr==="none"?!i.priority:String(i.priority)===F.pr))&&(!F.st||(F.st==="unread"?i.jf_unread:i.status===F.st))&&(!F.tag||(i.tags||[]).includes(F.tag)));
+    const mine=scope.filter(i=>(!F.pr.length||F.pr.includes(i.priority?String(i.priority):"none"))
+      &&(!F.st.length||F.st.includes(i.status)||(F.st.includes("unread")&&i.jf_unread))
+      &&(!F.tag.length||(i.tags||[]).some(t=>F.tag.includes(t)))
+      &&(!all||!F.who.length||F.who.includes(i.person_slug)));
     const allTags=[...new Set(scope.flatMap(i=>i.tags||[]))].sort();
     const q=S.q.toLowerCase();
     const tabs={any:i=>true,updates:i=>Seen.isNew(i)||i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status),
@@ -224,15 +243,30 @@ async function adminBoot(){
       unshared:i=>!i.shared&&!["done","dropped"].includes(i.status),
       closed:i=>["done","dropped"].includes(i.status)};
     const labels={any:"All",updates:"Needs attention",shared:"Shared",unshared:p.slug==="mine"?"Open":"Not shared",closed:"Closed"};
-    const sel=(label,key,opts)=>h("select",{"aria-label":label,onchange:e=>{F[key]=e.target.value;save();render()}},
-      opts.map(([v,t])=>h("option",{value:v,text:t,selected:F[key]===v})));
+    // multi-select filters: tick any number of values per column
+    const msel=(label,key,opts)=>{const d=h("details",{class:"msel",open:S.open===key},
+        h("summary",{text:F[key].length?`${label}: ${F[key].length===1?(opts.find(o=>o[0]===F[key][0])||[0,F[key][0]])[1]:F[key].length+" selected"}`:`Any ${label.toLowerCase()}`}),
+        h("div",{class:"mbox"},opts.map(([v,t])=>{const c=h("input",{type:"checkbox",checked:F[key].includes(v)});
+          c.addEventListener("change",()=>{F[key]=c.checked?[...F[key],v]:F[key].filter(x=>x!==v);save();render()});
+          return h("label",{},c,t)})));
+      d.addEventListener("toggle",()=>{if(d.open)S.open=key;else if(S.open===key)S.open=null});return d};
+    const anyF=F.pr.length||F.st.length||F.tag.length||F.who.length;
     const filters=h("div",{class:"row",style:"margin-bottom:12px"},
-      sel("Priority","pr",[["","Any priority"],["1","P1"],["2","P2"],["3","P3"],["none","No priority"]]),
-      sel("Status","st",[["","Any status"],["unread","Unread updates"],...Object.entries(T.en.st)]),
-      sel("Tag","tag",[["","Any tag"],...allTags.map(t=>[t,"#"+t])]),
-      (F.pr||F.st||F.tag)?h("button",{class:"ghost",onclick:()=>{S.f={pr:"",st:"",tag:""};save();render()},text:"Clear filters"}):null);
+      all?msel("Person","who",navOrder(people).filter(x=>typeof x==="object").map(x=>[x.slug,x.slug==="mine"?"Me":x.name])):null,
+      msel("Priority","pr",[["1","P1"],["2","P2"],["3","P3"],["none","No priority"]]),
+      msel("Status","st",[["unread","Unread updates"],...Object.entries(T.en.st)]),
+      msel("Tag","tag",allTags.map(t=>[t,"#"+t])),
+      anyF?h("button",{class:"ghost",onclick:()=>{S.f={pr:[],st:[],tag:[],who:[]};save();render()},text:"Clear filters"}):null,
+      h("span",{style:"flex:1"}),
+      h("div",{class:"tabs",role:"group",style:"margin:0"},[["cards","Cards"],["table","Table"]].map(([v,t])=>h("button",{"aria-pressed":String(S.view===v),onclick:()=>{S.view=v;save();render()},text:t}))));
     const list=mine.filter(tabs[S.tab]||tabs.any).filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q))
       .sort((a,b)=>(a.priority||9)-(b.priority||9));
+    const COLS={who:{t:"Person",v:i=>pname[i.person_slug]==="JF (my to-dos)"?"Me":pname[i.person_slug]||""},item:{t:"Item",v:i=>i.vault_text.toLowerCase()},
+      status:{t:"Status",v:i=>Object.keys(T.en.st).indexOf(i.status)},priority:{t:"Priority",v:i=>i.priority||9},
+      tags:{t:"Tags",v:i=>(i.tags||[]).join(" ")||"~"},added:{t:"Added",v:i=>i.created_at||""},
+      updated:{t:"Last update",v:i=>i.last_update_at||""},shared:{t:"Shared",v:i=>i.shared?0:1}};
+    if(S.sort.length){const ks=S.sort.filter(x=>COLS[x.k]);list.sort((a,b)=>{for(const {k,d} of ks){const x=COLS[k].v(a),y=COLS[k].v(b);
+      if(x<y)return d==="asc"?-1:1;if(x>y)return d==="asc"?1:-1}return 0})}
     const totalUnread=people.reduce((a,x)=>a+x.unread_count,0);
     app.replaceChildren(
       h("header",{class:"top"},h("div",{},h("h1",{text:"Team follow-ups"}),h("p",{class:"sub",text:`${totalUnread} unread update${totalUnread===1?"":"s"} · nothing is visible to a person until you share it`})),
@@ -250,8 +284,39 @@ async function adminBoot(){
           h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()},text:`${labels[k]} (${mine.filter(tabs[k]).length})`})),
             h("input",{type:"search",placeholder:"Search text, #tag or person",value:S.q,"aria-label":"Search",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}})),
           filters,
-          list.length?list.map(i=>adminCard(i,all?pname[i.person_slug]:null)):h("p",{class:"empty",text:"Nothing here."}))));
+          !list.length?h("p",{class:"empty",text:"Nothing here."}):S.view==="table"?table(list,all,COLS):list.map(i=>adminCard(i,all?pname[i.person_slug]:null)))));
     Seen.mark(list);
+  }
+  // Table view: click a header to add it to the sort (asc, then desc, then off); several columns sort in the order clicked.
+  function table(list,all,COLS){
+    const cols=["item","status","priority","tags","added","updated","shared"];if(all)cols.unshift("who");
+    const sortTh=k=>{const n=S.sort.findIndex(x=>x.k===k),cur=S.sort[n];
+      return h("th",{class:"sortable","aria-sort":cur?(cur.d==="asc"?"ascending":"descending"):"none",onclick:()=>{
+        if(!cur)S.sort=[...S.sort,{k,d:"asc"}];else if(cur.d==="asc")cur.d="desc";else S.sort=S.sort.filter(x=>x.k!==k);save();render()}},
+        COLS[k].t,cur?h("span",{class:"sortmark",text:(cur.d==="asc"?" ▲":" ▼")+(S.sort.length>1?n+1:"")}):null)};
+    const setMeta=async(i,pr)=>{try{await call("set_meta",{item_id:i.id,priority:pr||null,tags:i.tags||[]});toast("Saved · reaches the vault at the next morning sync");await load()}catch(e){toast("Could not save")}};
+    const rows=[];
+    for(const i of list){
+      const st=h("select",{"aria-label":"Status"},Object.entries(T.en.st).map(([v,t])=>h("option",{value:v,text:t,selected:i.status===v})));
+      st.addEventListener("change",async()=>{try{await call("set_status",{item_id:i.id,status:st.value});toast(st.value==="done"?"Done · ticked in the vault at the next morning sync":"Status saved");await load()}catch(e){toast("Could not save")}});
+      const pr=h("select",{"aria-label":"Priority"},[["","—"],["1","P1"],["2","P2"],["3","P3"]].map(([v,t])=>h("option",{value:v,text:t,selected:String(i.priority||"")===v})));
+      pr.addEventListener("change",()=>setMeta(i,pr.value));
+      const open=S.exp===i.id;
+      const cell={who:()=>h("td",{text:COLS.who.v(i)}),
+        item:()=>h("td",{class:"itemcell"},h("button",{class:"linkish","aria-expanded":String(open),onclick:()=>{S.exp=open?null:i.id;render()}},
+          Seen.isNew(i)?h("span",{class:"pill new",text:"New"}):null,i.jf_unread?h("span",{class:"pill new",text:"Update"}):null," ",i.vault_text)),
+        status:()=>h("td",{},st),priority:()=>h("td",{},pr),
+        tags:()=>h("td",{class:"tag",text:(i.tags||[]).map(t=>"#"+t).join(" ")}),
+        added:()=>h("td",{class:"nowrap",text:fmtDate(i.created_at,"en")}),
+        updated:()=>h("td",{class:"nowrap",text:i.last_update_at?fmtDate(i.last_update_at,"en"):""}),
+        shared:()=>h("td",{text:i.shared?"Yes":""})};
+      rows.push(h("tr",{class:open?"open":""},cols.map(k=>cell[k]())));
+      if(open)rows.push(h("tr",{class:"detail"},h("td",{colspan:String(cols.length)},adminCard(i,all?COLS.who.v(i):null))));
+    }
+    return h("div",{class:"tablewrap"},
+      S.sort.length?h("p",{class:"sub",style:"margin:0 0 6px"},"Sorted by "+S.sort.map(x=>COLS[x.k].t+(x.d==="asc"?" ▲":" ▼")).join(", ")+" · ",
+        h("button",{class:"linkish",onclick:()=>{S.sort=[];save();render()},text:"clear sort"})):h("p",{class:"sub",style:"margin:0 0 6px",text:"Click column headers to sort; click more than one to sort by several. Click an item to open it."}),
+      h("table",{class:"grid-table"},h("thead",{},h("tr",{},cols.map(sortTh))),h("tbody",{},rows)));
   }
   function adminCard(i,who){
     const own=i.person_slug==="mine"; // JF's own to-dos: mirror of the Organizer lists, nothing to share
