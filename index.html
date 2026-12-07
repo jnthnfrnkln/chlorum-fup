@@ -208,7 +208,7 @@ async function adminBoot(){
       shared:i=>i.shared&&!["done","dropped"].includes(i.status),
       unshared:i=>!i.shared&&!["done","dropped"].includes(i.status),
       closed:i=>["done","dropped"].includes(i.status)};
-    const labels={updates:"Needs attention",shared:"Shared",unshared:"Not shared",closed:"Closed"};
+    const labels={updates:"Needs attention",shared:"Shared",unshared:p.slug==="mine"?"Open":"Not shared",closed:"Closed"};
     const list=mine.filter(tabs[S.tab]).filter(i=>!q||(i.vault_text+" "+(i.title||"")).toLowerCase().includes(q));
     const totalUnread=people.reduce((a,x)=>a+x.unread_count,0);
     app.replaceChildren(
@@ -222,13 +222,14 @@ async function adminBoot(){
         h("section",{},
           h("div",{class:"row",style:"justify-content:space-between;margin-bottom:10px"},
             h("div",{},h("strong",{text:p.name}),h("span",{class:"sub",text:` · ${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
-            h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"})),
+            p.slug==="mine"?h("span",{class:"sub",text:"Mirror of your Organizer lists · Mark done ticks the vault at the next morning sync"}):h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"})),
           h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()},text:`${labels[k]} (${mine.filter(tabs[k]).length})`})),
             h("input",{type:"search",placeholder:"Search",value:S.q,"aria-label":"Search",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}})),
           list.length?list.map(adminCard):h("p",{class:"empty",text:"Nothing here."}))));
     Seen.mark(list);
   }
   function adminCard(i){
+    const own=i.person_slug==="mine"; // JF's own to-dos: mirror of the Organizer lists, nothing to share
     const titleTa=h("textarea",{"aria-label":"What they will see"},i.title||i.vault_text);
     const shareBox=h("input",{type:"checkbox",checked:i.shared});
     shareBox.addEventListener("change",async()=>{shareBox.disabled=true;
@@ -249,8 +250,8 @@ async function adminBoot(){
         i.last_update_at?h("span",{text:"updated "+fmtDT(i.last_update_at,"en")}):null,
         i.title_local&&i.shared?h("span",{text:"translated"}):null),
       h("p",{class:"vault",text:"Your list: "+i.vault_text}),
-      i.shared?h("p",{class:"item-title",text:i.title}):h("details",{},h("summary",{text:"Edit what they will see (optional)"}),titleTa),
-      h("label",{class:"switch"},shareBox,i.shared?"Shared with "+(S.data.people.find(x=>x.slug===i.person_slug)?.name||""):"Share"),
+      own?null:i.shared?h("p",{class:"item-title",text:i.title}):h("details",{},h("summary",{text:"Edit what they will see (optional)"}),titleTa),
+      own?null:h("label",{class:"switch"},shareBox,i.shared?"Shared with "+(S.data.people.find(x=>x.slug===i.person_slug)?.name||""):"Share"),
       i.updates.length?h("div",{class:"thread"},i.updates.map(u=>msg(u,T.en,true))):null,
       i.shared?h("form",{class:"post",onsubmit:async ev=>{ev.preventDefault();const body=ta.value.trim();if(!body)return;
         await act(()=>call("reply",{item_id:i.id,body}),"Reply sent")}},ta,h("div",{class:"row"},h("button",{class:"primary",type:"submit",text:"Reply"}))):null,
