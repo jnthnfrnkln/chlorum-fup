@@ -26,7 +26,7 @@ async function itemsWithUpdates(where: any, admin: boolean) {
   for (const u of ups) (by[u.item_id] ??= []).push(u);
   return items.map((i: any) => {
     const out: Record<string, unknown> = { ...i, updates: by[i.id] ?? [] };
-    if (!admin) { delete out.vault_text; delete out.source_link; delete out.jf_unread; }
+    if (!admin) { delete out.vault_text; delete out.source_link; delete out.jf_unread; delete out.priority; delete out.tags; delete out.meta_pending; }
     return out;
   });
 }
@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
         where not p.is_admin group by p.slug order by p.name`;
       const items = await itemsWithUpdates(sql`
         select id, person_slug, vault_text, source_link, title, title_local, shared, shared_at, status, due,
-               last_update_at, jf_unread, created_at
+               last_update_at, jf_unread, created_at, priority, tags, meta_pending
         from equipe.items where status not in ('gone_from_vault')
         order by jf_unread desc, shared desc, coalesce(last_update_at, created_at) desc`, true);
       return json({ people, items });
@@ -180,6 +180,18 @@ Deno.serve(async (req) => {
       const [p] = await sql`select token from equipe.people where slug = ${String(body.slug ?? "")} and not is_admin`;
       if (!p) return json({ error: "not_found" }, 404);
       return json({ token: p.token });
+    }
+    if (action === "set_meta") {
+      // Priority (1-3 or null) and tags; the morning sync writes them into the vault line.
+      const pr = body.priority == null || body.priority === "" ? null : Number(body.priority);
+      if (pr !== null && ![1, 2, 3].includes(pr)) return json({ error: "bad_priority" }, 400);
+      const raw: unknown[] = Array.isArray(body.tags) ? body.tags.slice(0, 20) : [];
+      const tags = [...new Set(raw.map((t) => String(t).trim().replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_\/-]+/gu, "-").replace(/^-+|-+$/g, ""))
+        .filter((t) => /^[a-z]/.test(t) && !/^p[1-3]$/.test(t) && t.length <= 40))];
+      const [it] = await sql`update equipe.items set priority = ${pr}, tags = ${tags}, meta_pending = true, updated_at = now()
+                             where id = ${String(body.item_id)}::uuid returning id, priority, tags`;
+      if (!it) return json({ error: "not_found" }, 404);
+      return json({ ok: true, item: it });
     }
     if (action === "mark_read") {
       await sql`update equipe.items set jf_unread = false where id = ${String(body.item_id)}::uuid`;
