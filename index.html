@@ -82,6 +82,11 @@ details>summary{cursor:pointer;color:var(--muted);margin:18px 0 10px;font-weight
 .grid-table select{min-height:32px;padding:4px 6px;font-size:13px}.grid-table tr.open td{background:var(--chip)}.grid-table tr.detail td{padding:8px 0}
 .itemcell{min-width:240px}.nowrap{white-space:nowrap}
 button.linkish{border:0;background:none;padding:0;min-height:0;font-weight:inherit;text-align:left;color:inherit;cursor:pointer}button.linkish:hover{text-decoration:underline}
+.preview{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;justify-content:center;padding:24px 12px;overflow:auto}
+.previewbox{background:var(--bg);border-radius:var(--r);width:100%;max-width:860px;align-self:flex-start;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.previewbox .wrap{max-width:none;padding:20px 16px 30px}
+.previewbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:var(--warn-bg);color:var(--warn);font-weight:600;font-size:14px;border-radius:var(--r) var(--r) 0 0;position:sticky;top:0}
+@media (max-width:760px){.preview{padding:0}.previewbox{border-radius:0;min-height:100%}.previewbar{border-radius:0}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.on{opacity:1}
 @media (max-width:760px){.grid{grid-template-columns:1fr}.people{position:static}
@@ -310,7 +315,8 @@ async function adminBoot(){
         h("section",{},
           h("div",{class:"row",style:"justify-content:space-between;margin-bottom:10px"},
             h("div",{},h("strong",{text:p.name}),all?h("span",{class:"sub",text:` · ${list.length} item${list.length===1?"":"s"}`}):h("span",{class:"sub",text:` · ${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
-            all?null:p.slug==="mine"?h("span",{class:"sub",text:"Mirror of your Organizer lists · Mark done ticks the vault at the next morning sync"}):h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"})),
+            all?null:p.slug==="mine"?h("span",{class:"sub",text:"Mirror of your Organizer lists · Mark done ticks the vault at the next morning sync"}):h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"}),
+              (all||p.slug==="mine")?null:h("button",{onclick:()=>preview(p,items),text:"See their page"})),
           h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()},text:`${labels[k]} (${mine.filter(tabs[k]).length})`})),
           ),
           filters,
@@ -348,6 +354,35 @@ async function adminBoot(){
       S.sort.length?h("p",{class:"sub",style:"margin:0 0 6px"},"Sorted by "+S.sort.map(x=>COLS[x.k].t+(x.d==="asc"?" ▲":" ▼")).join(", ")+" · ",
         h("button",{class:"linkish",onclick:()=>{S.sort=[];save();render()},text:"clear sort"})):h("p",{class:"sub",style:"margin:0 0 6px",text:"Click column headers to sort; click more than one to sort by several. Click an item to open it."}),
       h("table",{class:"grid-table"},h("thead",{},h("tr",{},cols.map(sortTh))),h("tbody",{},rows)));
+  }
+  // Read-only preview of a person's page: their language, only what is shared with them, newest first.
+  function preview(p,items){
+    const L=T[p.lang]||T.pt, lang=p.lang;
+    const mine=items.filter(i=>i.person_slug===p.slug&&i.shared&&!["dropped","gone_from_vault"].includes(i.status))
+      .sort((a,b)=>(a.status==="done")-(b.status==="done")||String(b.last_update_at||b.shared_at||"").localeCompare(String(a.last_update_at||a.shared_at||"")));
+    const line=u=>{if(u.author==="system"){const st=(u.body||"").replace("status:","");return h("div",{class:"msg sys",text:((L.sys&&L.sys[st])||st)+" · "+fmtDT(u.created_at,lang)})}
+      const theirs=u.author==="report";const st=u.status?` · ${L.st[u.status]||u.status}`:"";
+      return h("div",{class:"msg"+(theirs?" mine":"")},h("span",{class:"who",text:`${theirs?L.you:L.jf} · ${fmtDT(u.created_at,lang)}${st}`}),u.body)};
+    const card=i=>h("article",{class:"card"},
+      h("p",{class:"item-title",text:i.title_local||i.title||i.vault_text}),
+      h("div",{class:"meta"},h("span",{class:`pill s-${i.status}`,text:L.st[i.status]||i.status}),
+        i.due?h("span",{text:`${L.due}: ${fmtDate(i.due,lang)}`}):null,
+        i.shared_at?h("span",{text:`${L.since} ${fmtDate(i.shared_at,lang)}`}):null),
+      i.updates.length?h("div",{class:"thread"},i.updates.map(line)):null,
+      i.status==="done"?h("p",{class:"sub",text:L.closed}):h("div",{class:"post"},
+        h("textarea",{placeholder:L.write,disabled:true}),h("div",{class:"row"},h("select",{disabled:true},h("option",{text:L.keep})),h("button",{class:"primary",disabled:true,text:L.send}))));
+    const open=mine.filter(i=>i.status!=="done"),done=mine.filter(i=>i.status==="done");
+    const first=(p.name||"").split(/[\s(]/)[0];
+    const close=()=>{ov.remove();document.body.style.overflow=""};
+    const ov=h("div",{class:"preview",role:"dialog","aria-modal":"true","aria-label":"Preview of "+p.name+"'s page",onclick:e=>{if(e.target===ov)close()}},
+      h("div",{class:"previewbox"},
+        h("div",{class:"previewbar"},h("span",{text:`Preview: ${p.name}'s page, as they see it · read-only`}),h("button",{onclick:close,text:"Close"})),
+        h("div",{class:"wrap"},
+          h("header",{class:"top"},h("div",{},h("h1",{text:L.hello?L.hello(first):first}),h("p",{class:"sub",text:L.sub||""}))),
+          open.length?open.map(card):h("p",{class:"empty",text:L.none}),
+          done.length?h("details",{},h("summary",{text:`${L.done} (${done.length})`}),done.map(card)):null)));
+    document.addEventListener("keydown",function esc(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",esc)}});
+    document.body.style.overflow="hidden";document.body.append(ov);ov.querySelector(".previewbar button").focus();
   }
   function adminCard(i,who){
     const own=i.person_slug==="mine"; // JF's own to-dos: mirror of the Organizer lists, nothing to share
