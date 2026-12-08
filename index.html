@@ -87,6 +87,18 @@ button.linkish{border:0;background:none;padding:0;min-height:0;font-weight:inher
 .previewbox .wrap{max-width:none;padding:20px 16px 30px}
 .previewbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:var(--warn-bg);color:var(--warn);font-weight:600;font-size:14px;border-radius:var(--r) var(--r) 0 0;position:sticky;top:0}
 @media (max-width:760px){.preview{padding:0}.previewbox{border-radius:0;min-height:100%}.previewbar{border-radius:0}}
+.board{display:grid;grid-template-columns:repeat(4,minmax(195px,1fr));gap:12px;align-items:start;overflow-x:auto;padding-bottom:8px}
+.bcol{background:var(--chip);border-radius:var(--r);padding:10px;min-height:120px;display:flex;flex-direction:column;gap:8px;border:2px dashed transparent}
+.bcol.over{border-color:var(--accent)}
+.bhead{display:flex;justify-content:space-between;font-weight:700;font-size:14px;padding:0 2px}.bhead .count{color:var(--muted);font-weight:600}
+.bhint{margin:-4px 2px 2px;color:var(--muted);font-size:12px}.bempty{color:var(--muted);font-size:13px;text-align:center;margin:16px 0}
+.bcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 11px;cursor:pointer;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px}
+.bcard:hover{border-color:var(--muted)}.bcard:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.bcard.dragging{opacity:.5}
+.bcard.golden{border-color:#d4a72c;background:linear-gradient(0deg,var(--surface),var(--surface)) padding-box,linear-gradient(135deg,#f5d36b,#d4a72c) border-box;border:2px solid transparent}
+.btitle{margin:0;font-size:14px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.bmeta,.bfoot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}.bmeta strong{color:var(--ink)}
+.previewbar.item{background:var(--chip);color:var(--ink)}
+@media (max-width:760px){.board{grid-template-columns:repeat(4,82vw);scroll-snap-type:x mandatory;margin:0 -12px;padding:0 12px 8px}.bcol{scroll-snap-align:start}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.on{opacity:1}
 @media (max-width:760px){.grid{grid-template-columns:1fr}.people{position:static}
@@ -254,10 +266,11 @@ async function adminBoot(){
   document.addEventListener("click",e=>{if(!e.target.closest(".msel"))document.querySelectorAll("details.msel[open]").forEach(d=>d.open=false)});
   const arr=v=>Array.isArray(v)?v:v?[v]:[];
   try{const s=JSON.parse(localStorage.getItem("equipe_admin")||"{}");const f=s.f||{};
-    Object.assign(S,{person:s.person||null,tab:s.tab||"updates",view:s.view==="table"?"table":"cards",sort:Array.isArray(s.sort)?s.sort:[],
+    Object.assign(S,{person:s.person||null,tab:s.tab||"updates",view:["table","board"].includes(s.view)?s.view:"cards",sort:Array.isArray(s.sort)?s.sort:[],
       f:{pr:arr(f.pr),st:arr(f.st),tag:arr(f.tag),who:arr(f.who)}})}catch(e){}
   const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({person:S.person,tab:S.tab,f:S.f,view:S.view,sort:S.sort}))}catch(e){}};
-  async function load(){try{S.data=await call("admin_list")}catch(e){app.replaceChildren(h("p",{class:"empty err",text:"Could not load: "+e.message}));return}
+  async function load(){document.querySelectorAll(".itemdlg").forEach(x=>x.remove());document.body.style.overflow="";
+    try{S.data=await call("admin_list")}catch(e){app.replaceChildren(h("p",{class:"empty err",text:"Could not load: "+e.message}));return}
     if(!S.person&&S.data.people[0])S.person=(S.data.people.find(x=>x.slug==="mine")||S.data.people[0]).slug;render()}
   function render(){
     const {people,items}=S.data;
@@ -293,8 +306,9 @@ async function adminBoot(){
       msel("Tag","tag",allTags.map(t=>[t,"#"+t])),
       anyF?h("button",{class:"ghost",onclick:()=>{S.f={pr:[],st:[],tag:[],who:[]};save();render()},text:"Clear filters"}):null,
       h("span",{style:"flex:1"}),
-      h("div",{class:"tabs",role:"group",style:"margin:0"},[["cards","Cards"],["table","Table"]].map(([v,t])=>h("button",{"aria-pressed":String(S.view===v),onclick:()=>{S.view=v;save();render()},text:t}))));
-    const list=mine.filter(tabs[S.tab]||tabs.any).filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q))
+      h("div",{class:"tabs",role:"group",style:"margin:0"},[["board","Board"],["cards","Cards"],["table","Table"]].map(([v,t])=>h("button",{"aria-pressed":String(S.view===v),onclick:()=>{S.view=v;save();render()},text:t}))));
+    const board=S.view==="board";
+    const list=mine.filter(board?tabs.any:(tabs[S.tab]||tabs.any)).filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q))
       .sort((a,b)=>(a.priority||9)-(b.priority||9));
     const COLS={who:{t:"Person",v:i=>pname[i.person_slug]==="JF (my to-dos)"?"Me":pname[i.person_slug]||""},item:{t:"Item",v:i=>i.vault_text.toLowerCase()},
       status:{t:"Status",v:i=>Object.keys(T.en.st).indexOf(i.status)},priority:{t:"Priority",v:i=>i.priority||9},
@@ -317,10 +331,10 @@ async function adminBoot(){
             h("div",{},h("strong",{text:p.name}),all?h("span",{class:"sub",text:` · ${list.length} item${list.length===1?"":"s"}`}):h("span",{class:"sub",text:` · ${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
             all?null:p.slug==="mine"?h("span",{class:"sub",text:"Mirror of your Organizer lists · Mark done ticks the vault at the next morning sync"}):h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"}),
               (all||p.slug==="mine")?null:h("button",{onclick:()=>preview(p,items),text:"See their page"})),
-          h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()},text:`${labels[k]} (${mine.filter(tabs[k]).length})`})),
+          board?null:h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()},text:`${labels[k]} (${mine.filter(tabs[k]).length})`})),
           ),
           filters,
-          !list.length?h("p",{class:"empty",text:"Nothing here."}):S.view==="table"?table(list,all,COLS):list.map(i=>adminCard(i,all?pname[i.person_slug]:null)))));
+          board?boardView(list,all,pname):!list.length?h("p",{class:"empty",text:"Nothing here."}):S.view==="table"?table(list,all,COLS):list.map(i=>adminCard(i,all?pname[i.person_slug]:null)))));
     Seen.mark(list);
     if(S.shownPerson!==S.person){S.shownPerson=S.person;const a=$(".person.active");if(a&&matchMedia("(max-width:760px)").matches)a.scrollIntoView({inline:"center",block:"nearest"})}
   }
@@ -354,6 +368,50 @@ async function adminBoot(){
       S.sort.length?h("p",{class:"sub",style:"margin:0 0 6px"},"Sorted by "+S.sort.map(x=>COLS[x.k].t+(x.d==="asc"?" ▲":" ▼")).join(", ")+" · ",
         h("button",{class:"linkish",onclick:()=>{S.sort=[];save();render()},text:"clear sort"})):h("p",{class:"sub",style:"margin:0 0 6px",text:"Click column headers to sort; click more than one to sort by several. Click an item to open it."}),
       h("table",{class:"grid-table"},h("thead",{},h("tr",{},cols.map(sortTh))),h("tbody",{},rows)));
+  }
+  // Board view: columns by status; drag a card to another column to change its status (on phones, tap it and use the status menu).
+  const BOARD=[{k:"open",t:"Open",has:["open"]},{k:"in_progress",t:"In progress",has:["in_progress"]},
+    {k:"blocked",t:"Waiting",has:["blocked","needs_jf","done_proposed"],hint:"Blocked, needs you, or done waiting for your approval"},
+    {k:"done",t:"Done",has:["done"]}];
+  function boardView(list,all,pname){
+    const who=i=>all?(i.person_slug==="mine"?"Me":pname[i.person_slug]):null;
+    const byAge=(a,b)=>(a.priority||9)-(b.priority||9)||String(b.last_update_at||b.created_at).localeCompare(String(a.last_update_at||a.created_at));
+    const move=async(id,col)=>{const i=list.find(x=>x.id===id);if(!i||BOARD.find(c=>c.k===col).has.includes(i.status))return;
+      try{await call("set_status",{item_id:id,status:col});toast(col==="done"?"Done · ticked in the vault at the next morning sync":"Moved to "+BOARD.find(c=>c.k===col).t);await load()}catch(e){toast("Could not move it")}};
+    const cardEl=i=>{const n=(i.updates||[]).filter(u=>u.author!=="system").length;
+      const el=h("article",{class:"bcard"+(i.priority===1?" golden":""),draggable:"true",tabindex:"0",role:"button","aria-label":i.vault_text,
+          onclick:()=>openItem(i,who(i)),onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();openItem(i,who(i))}}},
+        h("div",{class:"bmeta"},who(i)?h("strong",{text:who(i)}):null,
+          i.priority?h("span",{class:`pill p${i.priority}`,text:"P"+i.priority}):null,
+          i.status!=="open"&&i.status!=="in_progress"&&i.status!=="done"?h("span",{class:`pill s-${i.status}`,text:T.en.st[i.status]}):null,
+          Seen.isNew(i)?h("span",{class:"pill new",text:"New"}):null,i.jf_unread?h("span",{class:"pill new",text:"Update"}):null),
+        h("p",{class:"btitle",text:i.vault_text}),
+        h("div",{class:"bfoot"},(i.tags||[]).map(t=>h("span",{class:"tag",text:"#"+t})),h("span",{style:"flex:1"}),
+          n?h("span",{title:"updates",text:"💬 "+n}):null,i.shared?h("span",{title:"shared",text:"↗"}):null,
+          h("span",{text:fmtDate(i.created_at,"en")})));
+      el.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",i.id);e.dataTransfer.effectAllowed="move";el.classList.add("dragging")});
+      el.addEventListener("dragend",()=>el.classList.remove("dragging"));return el};
+    const cols=BOARD.map(c=>{let its=list.filter(i=>c.has.includes(i.status)).sort(byAge);
+      const total=its.length;if(c.k==="done"&&!S.allDone)its=its.slice(0,25);
+      const col=h("section",{class:"bcol","aria-label":c.t},
+        h("header",{class:"bhead"},h("span",{text:c.t}),h("span",{class:"count",text:String(total)})),
+        c.hint?h("p",{class:"bhint",text:c.hint}):null,
+        its.map(cardEl),
+        c.k==="done"&&total>its.length?h("button",{class:"ghost",onclick:()=>{S.allDone=true;render()},text:`Show all ${total}`}):null,
+        !total?h("p",{class:"bempty",text:"Drop cards here"}):null);
+      col.addEventListener("dragover",e=>{e.preventDefault();col.classList.add("over")});
+      col.addEventListener("dragleave",e=>{if(!col.contains(e.relatedTarget))col.classList.remove("over")});
+      col.addEventListener("drop",e=>{e.preventDefault();col.classList.remove("over");move(e.dataTransfer.getData("text/plain"),c.k)});
+      return col});
+    return h("div",{class:"board"},cols);
+  }
+  function openItem(i,who){
+    const close=()=>{ov.remove();document.body.style.overflow=""};
+    const ov=h("div",{class:"preview itemdlg",role:"dialog","aria-modal":"true",onclick:e=>{if(e.target===ov)close()}},
+      h("div",{class:"previewbox"},h("div",{class:"previewbar item"},h("span",{text:who||"Item"}),h("button",{onclick:close,text:"Close"})),
+        h("div",{class:"wrap"},adminCard(i,who))));
+    document.addEventListener("keydown",function esc(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",esc)}});
+    document.body.style.overflow="hidden";document.body.append(ov);
   }
   // Read-only preview of a person's page: their language, only what is shared with them, newest first.
   function preview(p,items){
