@@ -90,6 +90,8 @@ details>summary{cursor:pointer;color:var(--muted);margin:22px 0 10px;font-weight
 .person:hover{background:color-mix(in srgb,var(--ink) 5%,transparent);border:0}
 .person.active{background:var(--surface);box-shadow:var(--shadow),0 0 0 1px var(--line)}
 .person small{color:var(--muted);display:block;font-weight:400;font-size:11.5px;margin-top:1px}
+.person.sub{width:calc(100% - 18px);margin-left:18px;min-height:40px;font-weight:500;position:relative}
+.person.sub::before{content:"";position:absolute;left:-10px;top:-1px;bottom:-1px;border-left:1px solid var(--line2)}
 .counts{display:flex;gap:4px;flex-shrink:0}
 .counts .pill{height:19px;padding:0 7px;font-size:11px}
 /* section heading and toolbar */
@@ -195,6 +197,7 @@ button.small{height:28px;font-size:12px;color:var(--muted)}
   .people::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
   .person{width:auto;flex:0 0 auto;margin:0;padding:0 12px;min-height:38px;gap:6px}
   .person small{display:none}
+  .person.sub{width:auto;margin-left:0;font-weight:400;color:var(--ink2)}.person.sub::before{display:none}
   .people hr.sep{border:0;border-left:1px solid var(--line2);margin:6px 2px;flex:0 0 auto;align-self:stretch}
   .phead h2{font-size:18px}
   .phead .actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}.phead .actions button.primary{grid-column:1/-1;order:-1}.phead .actions button:only-child{grid-column:1/-1}
@@ -346,7 +349,9 @@ const Seen={ids:new Set(),fresh:new Set(),
   mark(list){let ch=false;for(const i of list)if(!this.ids.has(i.id)){if(i.created_at>=NEW_SINCE)this.fresh.add(i.id);this.ids.add(i.id);ch=true}
     if(ch)try{localStorage.setItem("equipe_seen",JSON.stringify([...this.ids]))}catch(e){}}};
 // JF's order for the people list: his own list and Hersch, then Everyone, then the directors.
-const NAV_TOP=["mine","hersch"], NAV_TEAM=["duque","rogerio","joao","tenorio","adelini","andres","carol","newton","raphael"];
+// Team order; the people in NAV_SUB sit under the person before them (their manager) and are indented.
+const NAV_TOP=["mine","hersch"], NAV_TEAM=["duque","andres","newton","raphael","juliano","rogerio","joao","carol","tenorio","eduardo","revoredo","sol","karina","jessica"];
+const NAV_SUB=new Set(["andres","newton","raphael","juliano","carol","eduardo","revoredo","karina","jessica"]);
 function navOrder(people){
   const by=Object.fromEntries(people.map(x=>[x.slug,x])), known=new Set([...NAV_TOP,...NAV_TEAM]);
   const pick=l=>l.map(s=>by[s]).filter(Boolean);
@@ -423,7 +428,7 @@ async function adminBoot(){
         h("button",{class:"ghost",onclick:load,text:"Refresh"})),
       h("div",{class:"grid"},
         h("nav",{class:"people","aria-label":"Direct reports"},navOrder(people).map(x=>x==="sep"?h("hr",{class:"sep"}):x==="all"?h("button",{class:"person"+(all?" active":""),onclick:()=>{S.person="all";save();render()}},
-          h("span",{},"Everyone",h("small",{text:"All people, with the filters"}))):h("button",{class:"person"+(x.slug===p.slug?" active":""),onclick:()=>{S.person=x.slug;save();render()}},
+          h("span",{},"Everyone",h("small",{text:"All people, with the filters"}))):h("button",{class:"person"+(NAV_SUB.has(x.slug)?" sub":"")+(x.slug===p.slug?" active":""),onclick:()=>{S.person=x.slug;save();render()}},
           h("span",{},x.slug==="mine"?"Me":x.name,h("small",{text:`${x.role} · ${x.shared_count}/${x.open_count} shared`})),
           h("span",{class:"counts"},(n=>n?h("span",{class:"pill new",text:n+" new"}):null)(items.filter(i=>i.person_slug===x.slug&&!["done","dropped"].includes(i.status)&&Seen.isNew(i)).length),
             x.unread_count?h("span",{class:"pill new",title:"unread updates",text:String(x.unread_count)}):null)))),
