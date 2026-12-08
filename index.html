@@ -98,6 +98,11 @@ button.linkish{border:0;background:none;padding:0;min-height:0;font-weight:inher
 .btitle{margin:0;font-size:14px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .bmeta,.bfoot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}.bmeta strong{color:var(--ink)}
 .previewbar.item{background:var(--chip);color:var(--ink)}
+[hidden]{display:none!important}
+.addform{display:flex;flex-direction:column;gap:12px}.addform label.f{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:14px}
+.addform .hint{font-weight:400;color:var(--muted);font-size:13px}.addform input[type=text]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px}.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:30px;padding:3px 10px;font-weight:500;font-size:13px;border-radius:999px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.assigned{background:var(--chip);border-radius:10px;padding:8px 10px;margin:8px 0}
 @media (max-width:760px){.board{grid-template-columns:repeat(4,82vw);scroll-snap-type:x mandatory;margin:0 -12px;padding:0 12px 8px}.bcol{scroll-snap-align:start}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.on{opacity:1}
@@ -329,6 +334,7 @@ async function adminBoot(){
         h("section",{},
           h("div",{class:"row",style:"justify-content:space-between;margin-bottom:10px"},
             h("div",{},h("strong",{text:p.name}),all?h("span",{class:"sub",text:` · ${list.length} item${list.length===1?"":"s"}`}):h("span",{class:"sub",text:` · ${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
+            h("button",{class:"primary",onclick:()=>addDialog(all?"mine":p.slug),text:"+ Add item"}),
             all?null:p.slug==="mine"?h("span",{class:"sub",text:"Mirror of your Organizer lists · Mark done ticks the vault at the next morning sync"}):h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"}),
               (all||p.slug==="mine")?null:h("button",{onclick:()=>preview(p,items),text:"See their page"})),
           board?null:h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()},text:`${labels[k]} (${mine.filter(tabs[k]).length})`})),
@@ -442,6 +448,94 @@ async function adminBoot(){
     document.addEventListener("keydown",function esc(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",esc)}});
     document.body.style.overflow="hidden";document.body.append(ov);ov.querySelector(".previewbar button").focus();
   }
+  // Hygiene topic tags (TODO-HYGIENE-RULES): suggested, not enforced.
+  const TAGS_C=["capital","cash","budget","ops","tk","hcl","commercial","people","legal","admin","meetings","us","uruguay"],
+        TAGS_L=["fo","bills","property","family","investments","security"];
+  const LISTS=[["c-week","Chlorum · This week"],["c-now","Chlorum · Now"],["c-next","Chlorum · Next 2–4 weeks"],["cos","COS action list"],
+    ["l-week","Life · This week"],["l-now","Life · Now"],["l-next","Life · Next 2–4 weeks"]];
+  function dialog(title,body){
+    const close=()=>{ov.remove();document.body.style.overflow=""};
+    const ov=h("div",{class:"preview itemdlg",role:"dialog","aria-modal":"true","aria-label":title,onclick:e=>{if(e.target===ov)close()}},
+      h("div",{class:"previewbox",style:"max-width:620px"},h("div",{class:"previewbar item"},h("span",{text:title}),h("button",{type:"button",onclick:close,text:"Close"})),
+        h("div",{class:"wrap"},body(close))));
+    document.addEventListener("keydown",function esc(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",esc)}});
+    document.body.style.overflow="hidden";document.body.append(ov);const f=ov.querySelector("textarea");if(f)f.focus();
+  }
+  function tagPicker(inp,listOf){
+    const box=h("div",{class:"chips"});
+    const draw=()=>{const cur=inp.value.split(/[,\s]+/).map(t=>t.replace(/^#/,"").toLowerCase()).filter(Boolean);
+      box.replaceChildren(...listOf().map(t=>h("button",{type:"button","aria-pressed":String(cur.includes(t)),text:"#"+t,onclick:()=>{
+        const c=inp.value.split(/[,\s]+/).map(x=>x.replace(/^#/,"").toLowerCase()).filter(Boolean);
+        inp.value=(c.includes(t)?c.filter(x=>x!==t):[...c,t]).join(", ");draw()}})))};
+    inp.addEventListener("input",draw);draw();return {box,draw};
+  }
+  // New item typed here: saved now, written into the right vault note at the next morning sync.
+  function addDialog(slug0){
+    const ppl=navOrder(S.data.people).filter(x=>typeof x==="object");
+    dialog("Add an item",close=>{
+      const who=h("select",{"aria-label":"Whose list"},ppl.map(x=>h("option",{value:x.slug,text:x.slug==="mine"?"Me (my to-dos)":x.name,selected:x.slug===slug0})));
+      const list=h("select",{"aria-label":"Which list"},LISTS.map(([v,t])=>h("option",{value:v,text:t})));
+      const text=h("textarea",{"aria-label":"Item",placeholder:"What needs to happen, with the counterparty and any date"});
+      const pr=h("select",{"aria-label":"Priority"},[["1","P1 · this week, money, deadline or blocking"],["2","P2 · next 2–4 weeks"],["3","P3 · low or someday"],["","No priority"]].map(([v,t])=>h("option",{value:v,text:t,selected:v==="2"})));
+      const st=h("select",{"aria-label":"Status"},["open","in_progress","blocked","needs_jf"].map(v=>h("option",{value:v,text:T.en.st[v]})));
+      const tg=h("input",{type:"text","aria-label":"Tags",placeholder:"Tags, e.g. capital, cash"});
+      const share=h("input",{type:"checkbox"});
+      const picker=tagPicker(tg,()=>who.value==="mine"&&list.value.startsWith("l-")?TAGS_L:TAGS_C);
+      const listRow=h("label",{class:"f"},"List",list);
+      const shareRow=h("label",{class:"switch"},share,"Share with them now");
+      const sync=()=>{const me=who.value==="mine";listRow.hidden=!me;shareRow.hidden=me;picker.draw()};
+      who.addEventListener("change",sync);list.addEventListener("change",sync);sync();
+      const btn=h("button",{class:"primary",type:"submit",text:"Add item"});
+      return h("form",{class:"addform",onsubmit:async ev=>{ev.preventDefault();const t=text.value.trim();if(!t){text.focus();return}
+          btn.disabled=true;
+          try{const r=await call("add_item",{slug:who.value,target:list.value,text:t,priority:pr.value||null,status:st.value,tags:tg.value.split(/[,\s]+/).filter(Boolean)});
+            if(who.value!=="mine"&&share.checked)await call("share",{item_id:r.item.id,shared:true,title:t});
+            close();toast("Added · written into the vault at the next morning sync");S.person=who.value;save();await load()}
+          catch(e){btn.disabled=false;toast("Could not add: "+e.message)}}},
+        h("label",{class:"f"},"Whose list",who),listRow,
+        h("label",{class:"f"},"Item",text),
+        h("div",{class:"row"},h("label",{class:"f",style:"flex:1"},"Priority",pr),h("label",{class:"f",style:"flex:1"},"Status",st)),
+        h("label",{class:"f"},h("span",{},"Tags ",h("span",{class:"hint",text:"one to three topics"})),tg),picker.box,
+        shareRow,
+        h("p",{class:"sub",text:"The vault stays the master copy: the 06:41 sync adds this line to the right note, with its #priority and #tags, unless the same action is already there."}),
+        h("div",{class:"row"},btn));
+    });
+  }
+  // Hand one of my items to a teammate: they get a linked copy; status stays in step on both.
+  function assignDialog(i){
+    const ppl=navOrder(S.data.people).filter(x=>typeof x==="object"&&x.slug!=="mine");
+    const plain=i.vault_text.replace(/^\[(Chlorum|Life|COS)\]\s*/,"");
+    dialog("Assign to a teammate",close=>{
+      const who=h("select",{"aria-label":"Teammate"},ppl.map(x=>h("option",{value:x.slug,text:x.name})));
+      const text=h("textarea",{"aria-label":"What they will get"},plain.length>300?plain.slice(0,300).replace(/\s+\S*$/,"")+"…":plain);
+      const share=h("input",{type:"checkbox",checked:true});
+      const btn=h("button",{class:"primary",type:"submit",text:"Assign"});
+      return h("form",{class:"addform",onsubmit:async ev=>{ev.preventDefault();btn.disabled=true;
+          try{await call("assign",{item_id:i.id,slug:who.value,text:text.value.trim(),share:share.checked});
+            close();toast("Assigned · their copy reaches their vault note at the next morning sync");await load()}
+          catch(e){btn.disabled=false;toast(e.message==="already_assigned"?"Already assigned":"Could not assign: "+e.message)}}},
+        h("label",{class:"f"},"Teammate",who),
+        h("label",{class:"f"},h("span",{},"What they will get ",h("span",{class:"hint",text:"edit to make it a clear ask"})),text),
+        h("label",{class:"switch"},share,"Share with them now"),
+        h("p",{class:"sub",text:"Their copy works like their other items (updates, translation). Status stays the same on both: when either is done, both are ticked in the vault."}),
+        h("div",{class:"row"},btn));
+    });
+  }
+  function linkBox(i,own){
+    const L=i.linked_id&&S.data.items.find(x=>x.id===i.linked_id);
+    const nm=s=>(S.data.people.find(x=>x.slug===s)||{}).name||s;
+    if(own){
+      if(L&&!["dropped","gone_from_vault"].includes(L.status))
+        return h("div",{class:"assigned"},h("div",{class:"meta"},h("strong",{text:"Assigned to "+nm(L.person_slug)}),
+            h("span",{class:`pill s-${L.status}`,text:T.en.st[L.status]||L.status}),h("span",{text:L.shared?"shared with them":"not shared yet"}),
+            h("button",{class:"linkish",onclick:()=>{S.person=L.person_slug;save();render()},text:"Open their copy →"}),
+            L.status==="done_proposed"?h("button",{class:"primary",onclick:async()=>{try{await call("set_status",{item_id:L.id,status:"done"});toast("Marked done · both ticked in the vault at the next sync");await load()}catch(e){toast("Could not save")}},text:"Approve done"}):null),
+          L.updates.length?h("div",{class:"thread"},L.updates.map(u=>msg(u,T.en,true))):null);
+      if(["done","dropped"].includes(i.status))return null;
+      return h("div",{class:"row"},h("button",{class:"ghost",onclick:()=>assignDialog(i),text:"Assign to a teammate…"}));
+    }
+    return L?h("div",{class:"assigned"},h("strong",{text:"Assigned from your list"}),h("span",{class:"sub",text:" · "+L.vault_text.slice(0,120)})):null;
+  }
   function adminCard(i,who){
     const own=i.person_slug==="mine"; // JF's own to-dos: mirror of the Organizer lists, nothing to share
     const titleTa=h("textarea",{"aria-label":"What they will see"},i.title||i.vault_text);
@@ -474,6 +568,7 @@ async function adminBoot(){
         Seen.isNew(i)?h("span",{class:"pill new",text:"New"}):null,
         i.priority?h("span",{class:`pill p${i.priority}`,text:"P"+i.priority}):null,
         (i.tags||[]).map(t=>h("span",{class:"tag",text:"#"+t})),
+        i.pending_add?h("span",{title:"Added in the portal; the morning sync writes it into your vault",text:"· reaches the vault at the next sync"}):null,
         i.meta_pending?h("span",{title:"Written into your vault at the next morning sync",text:"· vault sync pending"}):null,
         i.jf_unread?h("span",{class:"pill new",text:"New update"}):null,
         i.created_at?h("span",{title:"First added to your vault list",text:"added "+fmtDate(i.created_at,"en")}):null,
@@ -481,6 +576,7 @@ async function adminBoot(){
         i.title_local&&i.shared?h("span",{text:"translated"}):null),
       h("p",{class:"vault",text:"Your list: "+i.vault_text}),
       metaEdit,
+      linkBox(i,own),
       own?null:i.shared?h("p",{class:"item-title",text:i.title}):h("details",{},h("summary",{text:"Edit what they will see (optional)"}),titleTa),
       own?null:h("label",{class:"switch"},shareBox,i.shared?"Shared with "+(S.data.people.find(x=>x.slug===i.person_slug)?.name||""):"Share"),
       i.updates.length?h("div",{class:"thread"},i.updates.map(u=>msg(u,T.en,true))):null,
