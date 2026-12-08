@@ -162,6 +162,21 @@ button.linkish{border:0;background:none;padding:0;height:auto;font-weight:inheri
 .bfoot .ic{display:inline-flex;align-items:center;gap:3px}.ic svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .previewbar.item{background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line)}
 [hidden]{display:none!important}
+.closed{display:flex;flex-direction:column;gap:22px}
+.cgroup h3{font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 6px 2px;display:flex;gap:6px}.cgroup h3 .n{color:var(--faint);font-weight:500;font-variant-numeric:tabular-nums}
+.cgroup{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:4px;box-shadow:var(--shadow)}
+.cgroup h3{padding:8px 10px 2px}
+.crow{display:flex;width:100%;height:auto;min-height:40px;gap:10px;align-items:flex-start;text-align:left;border:0;background:transparent;border-radius:7px;padding:9px 10px;font-weight:400;font-size:13.5px;line-height:1.45;color:var(--muted);white-space:normal}
+.crow:hover{background:var(--sunk)}
+.crow .cmark{flex:0 0 18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--ok-bg);color:var(--ok);margin-top:1px}
+.crow .cmark svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.crow.dropped .cmark{background:var(--chip);color:var(--faint)}
+.crow .ctext{flex:1;min-width:0;overflow-wrap:anywhere}.crow.dropped .ctext{text-decoration:line-through;text-decoration-color:var(--faint);color:var(--faint)}
+.crow .lbl{opacity:.8}
+.crow .cwho{flex:0 0 auto;font-size:12px;font-weight:550;color:var(--ink2)}
+.crow .cdate{flex:0 0 52px;text-align:right;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.crow-wrap>.card{margin:4px 6px 10px}
+button.small{height:28px;font-size:12px;color:var(--muted)}
 .addform{display:flex;flex-direction:column;gap:14px}.addform label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:13px;color:var(--ink2)}
 .addform .hint{font-weight:400;color:var(--muted);font-size:12.5px}.addform select,.addform input[type=text]{width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:-6px}
@@ -341,7 +356,7 @@ const langName=l=>l==="es"?"Spanish":l==="en"?"English":"Portuguese";
 // "[Chlorum] text" -> small list label + text (JF's own items carry their list in front)
 function splitList(t){const m=/^\[(Chlorum|Life|COS)\]\s*/.exec(t||"");return m?[m[1],t.slice(m[0].length)]:[null,t||""]}
 function itemText(t){const [l,rest]=splitList(t);return [l?h("span",{class:"lbl "+l,text:l}):null,rest]}
-const ICON={msg:'<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>',share:'<path d="M6 3.5H3.5v9h9V10M9 2.5h4.5V7M13.5 2.5 7.5 8.5"/>'};
+const ICON={check:'<path d="M3 8.5l3.2 3L13 4.5"/>',x:'<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',msg:'<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>',share:'<path d="M6 3.5H3.5v9h9V10M9 2.5h4.5V7M13.5 2.5 7.5 8.5"/>'};
 function icon(k){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 16 16");s.setAttribute("aria-hidden","true");s.innerHTML=ICON[k];return s}
 async function adminBoot(){
   Seen.load();
@@ -368,11 +383,14 @@ async function adminBoot(){
       &&(!all||!F.who.length||F.who.includes(i.person_slug)));
     const allTags=[...new Set(scope.flatMap(i=>i.tags||[]))].sort();
     const q=S.q.toLowerCase();
-    const tabs={any:i=>true,updates:i=>Seen.isNew(i)||i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status),
+    const isClosed=i=>["done","dropped"].includes(i.status);
+    const tabs={any:i=>!isClosed(i),updates:i=>Seen.isNew(i)||i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status),
       shared:i=>i.shared&&!["done","dropped"].includes(i.status),
       unshared:i=>!i.shared&&!["done","dropped"].includes(i.status),
-      closed:i=>["done","dropped"].includes(i.status)};
-    const labels={any:"All",updates:"Needs attention",shared:"Shared",unshared:p.slug==="mine"?"Open":"Not shared",closed:"Closed"};
+      closed:isClosed};
+    if(p.slug==="mine")delete tabs.unshared; // same as "All open" for my own list
+    if(!tabs[S.tab])S.tab="any";
+    const labels={any:"All open",updates:"Needs attention",shared:"Shared",unshared:p.slug==="mine"?"Open":"Not shared",closed:"Closed"};
     // multi-select filters: tick any number of values per column
     const msel=(label,key,opts)=>{const d=h("details",{class:"msel"+(F[key].length?" on":""),open:S.open===key},
         h("summary",{text:F[key].length?`${label}: ${F[key].length===1?(opts.find(o=>o[0]===F[key][0])||[0,F[key][0]])[1]:F[key].length+" selected"}`:`Any ${label.toLowerCase()}`}),
@@ -391,7 +409,7 @@ async function adminBoot(){
     filters.className="filters";filters.removeAttribute("style");
     const viewSeg=h("div",{class:"seg",role:"group","aria-label":"View"},[["board","Board"],["cards","Cards"],["table","Table"]].map(([v,t])=>h("button",{"aria-pressed":String(S.view===v),onclick:()=>{S.view=v;save();render()},text:t})));
     const board=S.view==="board";
-    const list=mine.filter(board?tabs.any:(tabs[S.tab]||tabs.any)).filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q))
+    const list=mine.filter(board?(i=>i.status!=="dropped"):(tabs[S.tab]||tabs.any)).filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q))
       .sort((a,b)=>(a.priority||9)-(b.priority||9));
     const COLS={who:{t:"Person",v:i=>pname[i.person_slug]==="JF (my to-dos)"?"Me":pname[i.person_slug]||""},item:{t:"Item",v:i=>i.vault_text.toLowerCase()},
       status:{t:"Status",v:i=>Object.keys(T.en.st).indexOf(i.status)},priority:{t:"Priority",v:i=>i.priority||9},
@@ -423,9 +441,27 @@ async function adminBoot(){
             board?h("span",{}):h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()}},labels[k],h("span",{class:"n",text:String(mine.filter(tabs[k]).length)})))),
             viewSeg),
           filters,
-          board?boardView(list,all,pname):!list.length?h("p",{class:"empty",text:"Nothing here."}):S.view==="table"?table(list,all,COLS):list.map(i=>adminCard(i,all?pname[i.person_slug]:null)))));
+          board?boardView(list,all,pname,mine.filter(i=>i.status==="dropped").length):!list.length?h("p",{class:"empty",text:S.tab==="closed"?"Nothing closed yet.":"Nothing open here."}):S.view==="table"?table(list,all,COLS):S.tab==="closed"?closedList(list,all,pname):list.map(i=>adminCard(i,all?pname[i.person_slug]:null)))));
     Seen.mark(list);
     if(S.shownPerson!==S.person){S.shownPerson=S.person;const a=$(".person.active");if(a&&matchMedia("(max-width:760px)").matches)a.scrollIntoView({inline:"center",block:"nearest"})}
+  }
+  // When an item was closed: its last status update, else its last update. Items the vault ticked without a portal update have no date.
+  function closedAt(i){const u=[...(i.updates||[])].reverse().find(u=>u.status==="done"||u.status==="dropped");return (u&&u.created_at)||i.last_update_at||null}
+  // Closed tab: compact grey rows, newest first, grouped; tap a row to open the full card.
+  function closedList(list,all,pname){
+    const week=Date.now()-7*864e5,t=i=>closedAt(i)||"";
+    const sorted=[...list].sort((a,b)=>t(b).localeCompare(t(a))||String(b.created_at).localeCompare(String(a.created_at)));
+    const groups=[["Done this week",sorted.filter(i=>i.status==="done"&&t(i)&&new Date(t(i))>=week)],
+      ["Done earlier",sorted.filter(i=>i.status==="done"&&!(t(i)&&new Date(t(i))>=week))],["Dropped",sorted.filter(i=>i.status==="dropped")]];
+    const row=i=>{const open=S.exp===i.id,who=all?(i.person_slug==="mine"?"Me":pname[i.person_slug]):null,d=closedAt(i);
+      return h("div",{class:"crow-wrap"},h("button",{class:"crow "+i.status,"aria-expanded":String(open),onclick:()=>{S.exp=open?null:i.id;render()}},
+          h("span",{class:"cmark"},icon(i.status==="done"?"check":"x")),
+          h("span",{class:"ctext"},...itemText(i.vault_text)),
+          who?h("span",{class:"cwho",text:who}):null,
+          h("span",{class:"cdate",text:d?fmtDate(d,"en"):""})),
+        open?adminCard(i,who):null)};
+    return h("div",{class:"closed"},groups.filter(g=>g[1].length).map(([t,its])=>h("section",{class:"cgroup"},
+      h("h3",{},t,h("span",{class:"n",text:String(its.length)})),its.map(row))));
   }
   // Table view: click a header to add it to the sort (asc, then desc, then off); several columns sort in the order clicked.
   function table(list,all,COLS){
@@ -462,7 +498,7 @@ async function adminBoot(){
   const BOARD=[{k:"open",t:"Open",has:["open"]},{k:"in_progress",t:"In progress",has:["in_progress"]},
     {k:"blocked",t:"Waiting",has:["blocked","needs_jf","done_proposed"],hint:"Blocked, needs you, or done waiting for your approval"},
     {k:"done",t:"Done",has:["done"]}];
-  function boardView(list,all,pname){
+  function boardView(list,all,pname,droppedN){
     const who=i=>all?(i.person_slug==="mine"?"Me":pname[i.person_slug]):null;
     const byAge=(a,b)=>(a.priority||9)-(b.priority||9)||String(b.last_update_at||b.created_at).localeCompare(String(a.last_update_at||a.created_at));
     const move=async(id,col)=>{const i=list.find(x=>x.id===id);if(!i||BOARD.find(c=>c.k===col).has.includes(i.status))return;
@@ -481,12 +517,14 @@ async function adminBoot(){
       el.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",i.id);e.dataTransfer.effectAllowed="move";el.classList.add("dragging")});
       el.addEventListener("dragend",()=>el.classList.remove("dragging"));return el};
     const cols=BOARD.map(c=>{let its=list.filter(i=>c.has.includes(i.status)).sort(byAge);
-      const total=its.length;if(c.k==="done"&&!S.allDone)its=its.slice(0,25);
+      if(c.k==="done")its=its.sort((a,b)=>String(closedAt(b)||"").localeCompare(String(closedAt(a)||"")));
+      const total=its.length;if(c.k==="done"&&!S.allDone)its=its.slice(0,8);
       const col=h("section",{class:"bcol","aria-label":c.t},
         h("header",{class:"bhead"},h("span",{text:c.t}),h("span",{class:"count",text:String(total)})),
         c.hint?h("p",{class:"bhint",text:c.hint}):null,
         its.map(cardEl),
-        c.k==="done"&&total>its.length?h("button",{class:"ghost",onclick:()=>{S.allDone=true;render()},text:`Show all ${total}`}):null,
+        c.k==="done"&&total>its.length?h("button",{class:"ghost",onclick:()=>{S.allDone=true;render()},text:`Show older (${total-its.length})`}):null,
+        c.k==="done"&&droppedN?h("button",{class:"ghost small",onclick:()=>{S.view="cards";S.tab="closed";save();render()},text:`Dropped (${droppedN})`}):null,
         !total?h("p",{class:"bempty",text:"Drop cards here"}):null);
       col.addEventListener("dragover",e=>{e.preventDefault();col.classList.add("over")});
       col.addEventListener("dragleave",e=>{if(!col.contains(e.relatedTarget))col.classList.remove("over")});
@@ -644,7 +682,9 @@ async function adminBoot(){
     const act=async(fn,ok)=>{try{await fn();toast(ok);await load()}catch(e){toast("Could not save")}};
     const statusBtns=h("div",{class:"row"},
       i.status==="done_proposed"?h("button",{class:"primary",onclick:()=>act(()=>call("set_status",{item_id:i.id,status:"done"}),"Marked done"),text:"Approve done"}):null,
-      i.jf_unread?h("button",{class:"ghost",onclick:()=>act(()=>call("mark_read",{item_id:i.id}),"Marked read"),text:"Mark read"}):null);
+      i.jf_unread?h("button",{class:"ghost",onclick:()=>act(()=>call("mark_read",{item_id:i.id}),"Marked read"),text:"Mark read"}):null,
+      ["done","dropped"].includes(i.status)?h("button",{onclick:()=>act(()=>call("set_status",{item_id:i.id,status:"open"}),
+        i.status==="done"?"Reopened · also untick it in Obsidian, or the morning sync closes it again":"Reopened"),text:"Reopen"}):null);
     return h("article",{class:"card"},
       h("p",{class:"item-title"},...itemText(i.vault_text)),
       h("div",{class:"meta"},h("span",{class:`pill s-${i.status}`,text:T.en.st[i.status]||i.status}),
