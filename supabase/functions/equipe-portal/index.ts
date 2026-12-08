@@ -115,7 +115,8 @@ Deno.serve(async (req) => {
         where not p.is_admin group by p.slug order by p.name`;
       const items = await itemsWithUpdates(sql`
         select id, person_slug, vault_text, source_link, title, title_local, shared, shared_at, status, due,
-               last_update_at, jf_unread, created_at, priority, tags, meta_pending
+               last_update_at, jf_unread, created_at, priority, tags, meta_pending,
+               (vault_key like 'new:%') as pending_add, linked_id
         from equipe.items where status not in ('gone_from_vault')
         order by jf_unread desc, shared desc, coalesce(last_update_at, created_at) desc`, true);
       return json({ people, items });
@@ -192,6 +193,57 @@ Deno.serve(async (req) => {
                              where id = ${String(body.item_id)}::uuid returning id, priority, tags`;
       if (!it) return json({ error: "not_found" }, 404);
       return json({ ok: true, item: it });
+    }
+    if (action === "add_item") {
+      // A new to-do typed in the portal. It gets a temporary key; the morning sync
+      // writes it into the right vault note and swaps in the real key.
+      const slug = String(body.slug ?? "");
+      const text = String(body.text ?? "").replace(/\s+/g, " ").replace(/\*\*/g, "").trim();
+      if (!text || text.length > 1000) return json({ error: "bad_text" }, 400);
+      const [p] = await sql`select slug from equipe.people where slug = ${slug} and not is_admin`;
+      if (!p) return json({ error: "not_found" }, 404);
+      const LISTS: Record<string, string> = { "c-now": "Chlorum", "c-week": "Chlorum", "c-next": "Chlorum",
+        "l-now": "Life", "l-week": "Life", "l-next": "Life", "cos": "COS" };
+      const target = slug === "mine" ? String(body.target ?? "c-week") : "dr";
+      if (slug === "mine" && !LISTS[target]) return json({ error: "bad_target" }, 400);
+      const status = String(body.status ?? "open");
+      if (!["open", "in_progress", "blocked", "needs_jf"].includes(status)) return json({ error: "bad_status" }, 400);
+      const pr = body.priority == null || body.priority === "" ? null : Number(body.priority);
+      if (pr !== null && ![1, 2, 3].includes(pr)) return json({ error: "bad_priority" }, 400);
+      const raw: unknown[] = Array.isArray(body.tags) ? body.tags.slice(0, 20) : [];
+      const tags = [...new Set(raw.map((t) => String(t).trim().replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_\/-]+/gu, "-").replace(/^-+|-+$/g, ""))
+        .filter((t) => /^[a-z]/.test(t) && !/^p[1-3]$/.test(t) && t.length <= 40))];
+      const shown = slug === "mine" ? `[${LISTS[target]}] ${text}` : text;
+      const [it] = await sql`
+        insert into equipe.items (person_slug, vault_key, vault_text, status, priority, tags, meta_pending)
+        values (${slug}, ${"new:" + target + ":" + crypto.randomUUID()}, ${shown}, ${status}, ${pr}, ${tags}, false)
+        returning id`;
+      return json({ ok: true, item: it });
+    }
+    if (action === "assign") {
+      // Hand one of JF's own to-dos to a teammate: a linked copy on their list
+      // (status kept in step by a trigger; the morning sync writes it into their note).
+      const [m] = await sql`select i.id, i.person_slug, i.vault_text, i.status, i.priority, i.tags, i.linked_id, l.status as linked_status
+                            from equipe.items i left join equipe.items l on l.id = i.linked_id
+                            where i.id = ${String(body.item_id)}::uuid`;
+      if (!m || m.person_slug !== "mine") return json({ error: "not_found" }, 404);
+      if (m.linked_id && !["dropped", "gone_from_vault"].includes(m.linked_status)) return json({ error: "already_assigned" }, 409);
+      const slug = String(body.slug ?? "");
+      const [p] = await sql`select slug from equipe.people where slug = ${slug} and slug <> 'mine' and not is_admin`;
+      if (!p) return json({ error: "not_found" }, 404);
+      const text = String(body.text ?? "").replace(/\s+/g, " ").replace(/\*\*/g, "").trim()
+        || String(m.vault_text).replace(/^\[(Chlorum|Life|COS)\]\s*/, "").slice(0, 300);
+      if (text.length > 1000) return json({ error: "bad_text" }, 400);
+      const share = !!body.share;
+      const status = ["in_progress", "blocked", "needs_jf", "done_proposed"].includes(m.status) ? m.status : "open";
+      const [c] = await sql`
+        insert into equipe.items (person_slug, vault_key, vault_text, status, priority, tags, meta_pending, linked_id,
+                                  shared, shared_at, report_unread, title)
+        values (${slug}, ${"new:dr:" + crypto.randomUUID()}, ${text}, ${status}, ${m.priority}, ${m.tags ?? []}, false, ${m.id},
+                ${share}, ${share ? new Date().toISOString() : null}, ${share}, ${share ? text : null})
+        returning id`;
+      await sql`update equipe.items set linked_id = ${c.id}, updated_at = now() where id = ${m.id}`;
+      return json({ ok: true, item: c });
     }
     if (action === "mark_read") {
       await sql`update equipe.items set jf_unread = false where id = ${String(body.item_id)}::uuid`;
