@@ -350,7 +350,7 @@ const Seen={ids:new Set(),fresh:new Set(),
     if(ch)try{localStorage.setItem("equipe_seen",JSON.stringify([...this.ids]))}catch(e){}}};
 // JF's order for the people list: his own list and Hersch, then Everyone, then the directors.
 // Team order; the people in NAV_SUB sit under the person before them (their manager) and are indented.
-const NAV_TOP=["mine","hersch"], NAV_TEAM=["duque","andres","newton","raphael","juliano","rogerio","joao","carol","tenorio","eduardo","revoredo","sol","karina","jessica"];
+const NAV_TOP=["mine","hersch"], NAV_TEAM=["duque","andres","newton","raphael","juliano","rogerio","joao","carol","tenorio","eduardo","revoredo","adelini","sol","karina","jessica"];
 const NAV_SUB=new Set(["andres","newton","raphael","juliano","carol","eduardo","revoredo","karina","jessica"]);
 function navOrder(people){
   const by=Object.fromEntries(people.map(x=>[x.slug,x])), known=new Set([...NAV_TOP,...NAV_TEAM]);
