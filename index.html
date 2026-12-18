@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Equipe</title>
+<title>Chlorum</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
@@ -80,7 +80,7 @@ button.ghost:hover{background:var(--chip)}
 button:disabled{opacity:.5;cursor:default;transform:none}
 details>summary{cursor:pointer;color:var(--muted);margin:22px 0 10px;font-weight:600;font-size:13px}
 .empty{color:var(--muted);text-align:center;padding:48px 10px;border:1px dashed var(--line2);border-radius:var(--r)}
-.landing{max-width:520px;margin:14vh auto 0;text-align:center;padding:0 16px}.landing h1{margin-bottom:16px}.landing p{line-height:1.55;color:var(--ink2)}.landing .err{color:var(--bad)}
+
 .err{color:var(--bad)}
 /* layout: quiet sidebar on its own neutral layer, content on the canvas */
 .grid{display:grid;grid-template-columns:248px minmax(0,1fr);gap:28px;align-items:start}
@@ -230,6 +230,114 @@ button.small{height:28px;font-size:12px;color:var(--muted)}
   .itemcell{min-width:0}
   .donebox{width:22px;height:22px}
 }
+/* Personal-link screen */
+svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.brand{display:flex;align-items:center;gap:9px;font-size:24px;font-weight:650;letter-spacing:-1px;color:var(--ink)}
+.brand svg{width:32px;height:32px;color:var(--accent);fill:currentColor;stroke:none}
+.wrap:has(>.access){padding:0;max-width:none}
+.access{min-height:100svh;display:grid;place-items:center;padding:96px 18px;background:#eef3e8 url(valley.svg) center/100% 100% no-repeat;color:#153c35;color-scheme:light;--ink:#153c35;--accent:#126452;--accent-hover:#094c40;--accent-ink:white;--accent-soft:#deeee8;--faint:#778883}
+.access header{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:30px 4vw}
+.access header label,.entry small{display:flex;align-items:center;gap:7px}
+.access select{font-size:14px!important;border:0;background-color:transparent;padding-left:0;font-weight:550}
+.entry{width:min(100%,446px);text-align:center;padding:38px 40px 30px;background:#fffefa;border:1px solid #fff;border-radius:22px;box-shadow:0 22px 70px #103e3630,0 2px 6px #183f3110}
+.emblem{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#e3f2e9;margin:0 auto 19px;color:var(--accent)}
+.emblem svg{width:29px;height:29px;stroke-width:1.15}
+.entry h1,.top h1,.phead h2{font:normal 37px/1.15 Georgia,serif;letter-spacing:-1.2px}
+.entry>p{font-size:15px;line-height:1.6;color:#566660;max-width:320px;margin:12px auto 26px}
+.entry form{text-align:left}
+.entry label{font-weight:600;font-size:13px}
+.field{position:relative;margin:7px 0 14px}
+.field svg{position:absolute;top:16px;left:15px;color:#70847d}
+.field input,.entry button{font:inherit;width:100%;height:49px;border-radius:9px}
+.field input{padding:0 15px 0 43px;border:1px solid #c9d5ce;color:#153c35}
+.entry button{font-size:15px;font-weight:600;gap:10px}
+.entry small{justify-content:center;color:#60736c;margin-top:23px;font-size:12.5px}
+.entry small svg{width:14px;height:14px}
+.entry .err{color:#a3302a}
+.entry .err:empty{display:none}
+@media(max-aspect-ratio:1/1){.access{background-size:145% 100%}}
+@media(max-width:550px){
+  .access{background-size:175% 100%;padding:85px 16px 115px}
+  .entry{padding:27px 22px 24px}
+  .entry h1{font-size:32px}
+  .access header{padding:18px}
+  .brand{font-size:21px}
+}
+/* Workspace */
+@media(min-width:761px){
+  .picker{display:none}
+  .msel .mbox{left:auto;right:0}
+  .msel:first-of-type .mbox{right:auto;left:0}
+}
+.meta svg{width:14px;height:14px;vertical-align:-2px}
+@media(max-width:370px){
+  .mast .brand{font-size:18px;gap:4px}
+  .mast .brand svg{width:23px}
+  .mast button svg{display:none}
+}
+
+@media(prefers-color-scheme:light){
+  :root{--bg:#f6f8f5;--side:#ebf0eb;--ink:#172f2a;--muted:#596b65;--line:#dfe6e0;--line2:#ccd6cf;--chip:#edf1ee;--sunk:#f5f7f5;--accent:#116351}
+}
+.admin #app{max-width:1480px;padding:0 clamp(22px,4vw,64px) 80px}
+.mast{display:flex;align-items:center;gap:16px;padding:21px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+.mast .brand{margin-right:auto}
+
+.mast button{height:34px;font-size:13px}
+.people{padding:0 13px 0 0;background:none;border-radius:0;gap:3px}
+.person{flex:none;justify-content:flex-start;gap:10px;padding:9px}
+.person.active,.toolbar .tabs button[aria-pressed=true]{color:var(--accent)}
+.person.active{box-shadow:none;background:var(--accent-soft)}
+.person small{font-size:11px}
+.person .counts{margin-left:auto}
+.person .name{white-space:normal;overflow-wrap:anywhere;min-width:0}
+.avatar{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--side);color:var(--accent);font-weight:600}
+.person.active .avatar{background:var(--surface)}
+.person.sub{margin-top:0}
+.phead{margin-bottom:22px;align-items:center}
+.phead h2,.top h1{font-size:34px;margin-bottom:6px}
+.toolbar{flex-wrap:wrap-reverse;margin-bottom:18px}
+.toolbar .tabs button{height:44px;padding:0 9px;font-size:13px}
+.toolbar .tabs button[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}
+.tabs .n{font-size:12px;color:var(--muted)}
+.seg button{padding:0 9px}
+.seg svg{width:14px;height:14px}
+.filters{margin-bottom:21px}
+.filters input[type=search]{margin-right:auto}
+.card{padding:19px 21px;margin-bottom:12px;border-radius:13px}
+.fold>summary{list-style:none;position:relative;margin:-19px -21px;padding:19px 51px 19px 21px;font-weight:400}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary:after{content:"";position:absolute;right:24px;top:27px;width:7px;height:7px;transform:rotate(45deg);border:solid var(--muted);border-width:0 1.6px 1.6px 0}
+.fold[open]>summary:after{transform:rotate(225deg)}
+.fold[open]>summary{margin-bottom:14px;border-bottom:1px solid var(--line)}
+.fold[open],.fold:hover{border-color:color-mix(in srgb,var(--accent) 48%,var(--line))}
+.fold[open] .snippet{display:none}
+.snippet{display:flex;gap:8px;align-items:center;margin:11px 0 0;color:var(--muted)}
+.snippet span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fold .item-title{font-size:16px;font-weight:600}
+.fold .meta{gap:6px 12px;font-size:12px}
+.fold .thread{border:0;padding:0}
+.post .row{justify-content:space-between}
+.post select{min-width:0;max-width:100%}
+@media(max-width:760px){
+  .admin #app{padding:0 14px 60px}
+  .mast{margin-bottom:14px;padding:14px 0;gap:8px}
+
+  .mast button{font-size:13px!important;padding:0 6px}
+  .people{display:none}
+  .picker{display:block;width:100%;height:42px}
+  .mast button.ghost{padding:0;font-size:12px!important}
+  .toolbar button,.phead button{font-size:14px!important}
+  .phead h2,.top h1{font-size:29px}
+  .phead{margin-bottom:14px}
+  .toolbar{flex-wrap:nowrap}
+  .card{padding:16px}
+  .fold>summary{margin:-16px;padding:16px 34px 16px 16px}
+  .fold>summary:after{right:16px;top:22px}
+  .filters{gap:6px}
+  .msel>summary{font-size:12px;padding-left:9px;padding-right:24px}
+  .actions button{padding:0 6px}
+}
 </style>
 </head>
 <body>
@@ -252,18 +360,18 @@ const T = {
       newItem:"Nuevo",since:"Compartido el",closed:"Tema cerrado.",
       st:{open:"Abierto",in_progress:"En curso",blocked:"Bloqueado",needs_jf:"Necesito a JF",done_proposed:"Terminado (espera a JF)",done:"Terminado",dropped:"Cancelado"},
       sys:{done:"JF confirmó que está terminado.",open:"JF reabrió el tema.",dropped:"JF canceló el tema.",in_progress:"Estado: en curso.",blocked:"Estado: bloqueado.",needs_jf:"Estado: necesita a JF.",done_proposed:"Estado: terminado, espera a JF."}},
-  en:{hello:n=>`Hello, ${n}`,sub:"Topics you have open with me. Post an update on each one whenever there is news.",
+  en:{hello:n=>`Hello, ${n}`,sub:"Open a task to read the conversation or send JF an update.",
       none:"Nothing shared with you right now.",write:"Write an update…",send:"Send",
       keep:"Keep status",you:"You",jf:"JF",done:"Closed",due:"Due",sent:"Update sent",
       bad:"This link is invalid or expired. Ask JF for a new one.",err:"Could not send. Please try again.",
       newItem:"New",since:"Shared on",closed:"Item closed.",
       sys:{done:"JF confirmed it is done.",open:"JF reopened the item.",dropped:"JF dropped the item.",in_progress:"Status: in progress.",blocked:"Status: blocked.",needs_jf:"Status: needs JF.",done_proposed:"Status: done, waiting for JF."},
-      st:{open:"Open",in_progress:"In progress",blocked:"Blocked",needs_jf:"Needs you",done_proposed:"Done? (approve)",done:"Done",dropped:"Dropped"}}
+      st:{open:"Open",in_progress:"In progress",blocked:"Blocked",needs_jf:"Needs you",done_proposed:"Awaiting approval",done:"Done",dropped:"Dropped"}}
 };
 const $ = (s,el=document)=>el.querySelector(s);
 const h = (tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(v==null||v===false)continue;if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="text")e.textContent=v;else e.setAttribute(k,v===true?"":v)}for(const k of kids.flat()){if(k==null||k===false)continue;e.append(k.nodeType?k:document.createTextNode(String(k)))}return e};
 const toast=(m)=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2600)};
-const fmtDate=(d,lang)=>d?new Date(d).toLocaleDateString(lang==="en"?"en-GB":lang==="es"?"es-UY":"pt-BR",{day:"2-digit",month:"short"}):"";
+const fmtDate=(d,lang)=>d?new Date(/^\d{4}-\d{2}-\d{2}$/.test(d)?d+"T00:00:00":d).toLocaleDateString(lang==="en"?"en-GB":lang==="es"?"es-UY":"pt-BR",{day:"2-digit",month:"short"}):"";
 const fmtDT=(d,lang)=>d?new Date(d).toLocaleString(lang==="en"?"en-GB":lang==="es"?"es-UY":"pt-BR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"";
 
 let token = null;
@@ -276,28 +384,67 @@ async function call(action,extra={}){
   return j;
 }
 
+const accessCopy={
+  en:["Team follow-ups","Paste the personal link JF sent you to view your tasks and share updates.","Personal link","Paste your link here","Open workspace","Keep your personal link private.","This link is invalid or expired. Ask JF for a new one.","Couldn’t connect to the server.","Try again","Language"],
+  pt:["Acompanhamento","Cole o link pessoal enviado pelo JF para ver suas tarefas e enviar atualizações.","Link pessoal","Cole seu link aqui","Acessar tarefas","Não compartilhe seu link pessoal.","Link inválido ou expirado. Peça um novo ao JF.","Não foi possível conectar ao servidor.","Tentar novamente","Idioma"],
+  es:["Seguimiento","Pega el enlace personal que te envió JF para ver tus tareas y enviar novedades.","Enlace personal","Pega tu enlace aquí","Ver tareas","No compartas tu enlace personal.","Enlace inválido o vencido. Pide uno nuevo a JF.","No se pudo conectar al servidor.","Reintentar","Idioma"]
+};
+function brand(){return h("div",{class:"brand"},icon("leaf"),"Chlorum")}
+function landing(why,lang=navigator.language.slice(0,2)){
+  const [title,description,label,hint,go,privacy,bad,down,retry,language]=accessCopy[lang]||accessCopy.en;
+  document.title=title+" · Chlorum";
+  document.documentElement.lang=accessCopy[lang]?lang:"en";
+  const select=h("select",{"aria-label":language,onchange:()=>landing(why,select.value)},
+    [["en","English"],["pt","Português"],["es","Español"]].map(([v,t])=>h("option",{value:v,text:t,selected:lang===v})));
+  const input=h("input",{id:"personal",type:"password",autocomplete:"off",required:true,placeholder:hint,"aria-describedby":"problem"});
+  const problem=h("p",{class:"err",id:"problem",role:"alert",text:why==="bad"?bad:""});
+  const submit=e=>{
+    e.preventDefault();
+    let url;
+    try{url=new URL(input.value.trim(),location.href)}catch{}
+    if(url?.origin!==location.origin||url.pathname!==location.pathname||!/^#k=[0-9a-f]{48}$/.test(url.hash)){
+      problem.textContent=bad;input.focus();return;
+    }
+    history.replaceState(null,"",location.pathname+url.hash);
+    location.reload();
+  };
+  $("#app").replaceChildren(h("main",{class:"access"},
+    h("header",{},brand(),h("label",{},icon("globe"),select)),
+    h("section",{class:"entry"},
+      h("div",{class:"emblem"},icon("inbox")),
+      h("h1",{text:title}),h("p",{text:why==="down"?down:description}),
+      why==="down"?h("button",{class:"primary",onclick:()=>location.reload(),text:retry}):
+      h("form",{onsubmit:submit},h("label",{for:"personal",text:label}),h("div",{class:"field"},icon("link"),input),problem,
+        h("button",{class:"primary"},go,icon("arrow"))),
+      h("small",{},icon("lock"),privacy))));
+}
+
 let ME=null;
 async function boot(){
   const app=$("#app");
-  const landing=(why)=>app.replaceChildren(h("div",{class:"landing"},
-    h("h1",{text:"Chlorum · acompanhamento"}),
-    why==="down"
-      ? h("p",{class:"err",text:"Não foi possível conectar ao servidor agora. Tente de novo em alguns minutos. · No se pudo conectar al servidor. Inténtalo de nuevo en unos minutos."})
-      : h("p",{text:why==="bad"
-          ? "Este link não é válido. Peça um novo link ao JF. · Este enlace no es válido. Pide uno nuevo a JF."
-          : "Esta página abre pelo seu link pessoal, enviado pelo JF. · Esta página se abre con tu enlace personal, enviado por JF."}),
-    h("p",{class:"sub",text:"Open your personal link (it ends in #k=…) to see your page."})));
   if(!token){landing("none");return}
   try{ME=(await call("me")).me}catch(e){
     if(e.code==="bad_token"){try{localStorage.removeItem("equipe_k")}catch(_){}landing("bad")}else landing("down");return}
   document.documentElement.lang=ME.lang==="es"?"es":ME.lang==="en"?"en":"pt-BR";
-  if(ME.admin){document.body.classList.add("admin");document.title="Equipe · admin";adminBoot()}
+  if(ME.admin){document.body.classList.add("admin");document.title="Follow-ups · Chlorum";adminBoot()}
   else reportBoot();
 }
 
 /* ---------------- direct report view ---------------- */
+// Keep the last message visible while the conversation and controls are folded.
+function foldCard(card,i,open=false){
+  const last=i.updates.filter(u=>u.author!=="system").at(-1);
+  const summary=h("summary",{},card.children[0],card.children[1],
+    last?h("div",{class:"snippet"},icon("msg"),h("span",{text:last.body})):null);
+  return h("details",{class:"card fold",open},summary,...card.childNodes);
+}
+function reportLanguage(lang){
+  return lang==="en"?{...T.en,st:{...T.en.st,needs_jf:"Need JF’s help",done_proposed:"Done · awaiting JF"}}:T[lang]||T.pt;
+}
 async function reportBoot(){
-  const L=T[ME.lang]||T.pt;
+  const drafts=new Map();
+  let current=null;
+  const L=reportLanguage(ME.lang);
   const app=$("#app");
   async function load(){
     let items;
@@ -306,30 +453,36 @@ async function reportBoot(){
     const open=items.filter(i=>!["done"].includes(i.status));
     const done=items.filter(i=>i.status==="done");
     app.replaceChildren(...[
+      h("div",{class:"mast"},brand()),
       h("header",{class:"top"},h("div",{},h("h1",{text:L.hello(first)}),h("p",{class:"sub",text:L.sub}))),
-      open.length?open.map(i=>reportCard(i,L)):h("p",{class:"empty",text:L.none}),
+      open.length?open.map(i=>reportCard(i,L,i.id===(current||open[0].id))):h("p",{class:"empty",text:L.none}),
       done.length?h("details",{},h("summary",{text:`${L.done} (${done.length})`}),done.map(i=>reportCard(i,L))):null
     ].flat().filter(Boolean));
   }
-  function reportCard(i,L){
+  function reportCard(i,L,expanded=false){
     const title=i.title_local||i.title;
     const thread=h("div",{class:"thread"},i.updates.map(u=>msg(u,L,false)));
     const sel=h("select",{"aria-label":"Status"},h("option",{value:"",text:L.keep}),
       ["in_progress","blocked","needs_jf","done_proposed"].map(s=>h("option",{value:s,text:L.st[s]})));
     const ta=h("textarea",{placeholder:L.write,"aria-label":L.write,maxlength:"8000"});
     const btn=h("button",{class:"primary",type:"submit",text:L.send});
+    const draft=drafts.get(i.id);
+    if(draft){ta.value=draft.body;sel.value=draft.status}
+    const remember=()=>{drafts.set(i.id,{body:ta.value,status:sel.value});btn.disabled=!ta.value.trim()};
+    btn.disabled=!ta.value.trim();
+    ta.oninput=sel.onchange=remember;
     const form=i.status==="done"?h("p",{class:"sub",text:L.closed}):h("form",{class:"post",onsubmit:async ev=>{
       ev.preventDefault();const body=ta.value.trim();if(!body)return;btn.disabled=true;
-      try{await call("post",{item_id:i.id,body,status:sel.value||null});toast(L.sent);await load()}
+      try{await call("post",{item_id:i.id,body,status:sel.value||null});drafts.delete(i.id);current=i.id;toast(L.sent);await load()}
       catch(e){toast(e.code==="closed"?L.closed:L.err);btn.disabled=false}}},ta,h("div",{class:"row"},sel,btn));
-    return h("article",{class:"card"},
+    return foldCard(h("article",{class:"card"},
       h("p",{class:"item-title",text:title}),
       h("div",{class:"meta"},
         h("span",{class:`pill s-${i.status}`,text:L.st[i.status]||i.status}),
         i.report_unread?h("span",{class:"pill new",text:L.newItem}):null,
         i.due?h("span",{text:`${L.due}: ${fmtDate(i.due,ME.lang)}`}):null,
         i.shared_at?h("span",{text:`${L.since} ${fmtDate(i.shared_at,ME.lang)}`}):null),
-      i.updates.length?thread:null, form);
+      i.updates.length?thread:null, form),i,expanded||!!draft);
   }
   await load();
 }
@@ -364,15 +517,26 @@ const langName=l=>l==="es"?"Spanish":l==="en"?"English":"Portuguese";
 // "[Chlorum] text" -> small list label + text (JF's own items carry their list in front)
 function splitList(t){const m=/^\[(Chlorum|Life|COS)\]\s*/.exec(t||"");return m?[m[1],t.slice(m[0].length)]:[null,t||""]}
 function itemText(t){const [l,rest]=splitList(t);return [l?h("span",{class:"lbl "+l,text:l}):null,rest]}
-const ICON={check:'<path d="M3 8.5l3.2 3L13 4.5"/>',x:'<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',msg:'<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>',share:'<path d="M6 3.5H3.5v9h9V10M9 2.5h4.5V7M13.5 2.5 7.5 8.5"/>'};
+const ICON={
+  leaf:'<path d="M1 7A7 7 0 0 1 8 0v7A7 7 0 0 1 1 7M1 9a7 7 0 0 1 7 7A7 7 0 0 1 1 9M9 7a6 6 0 0 1 6-6v6zm0 9V8h6a8 8 0 0 1-6 8"/>',
+  globe:'<circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="3" ry="6.5"/><path d="M2 8h12"/>',
+  inbox:'<rect x="2" y="2" width="12" height="12" rx="3"/><path d="M5 8l2 2 4-4"/>',
+  link:'<path d="M6 5l2-2a3.6 3.6 0 0 1 5 5l-2 2M10 11l-2 2a3.6 3.6 0 0 1-5-5l2-2M6 10l4-4"/>',
+  arrow:'<path d="M2 8h12m-5-5 5 5-5 5"/>',
+  lock:'<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 1 1 6 0v2"/>',
+  refresh:'<path d="M14 6a6 6 0 1 0 0 5M14 2v4h-4"/>',
+  board:'<path d="M2 2v12M8 2v7M14 2v10" stroke-width="3"/>',
+  cards:'<path d="M2 3h12M2 8h12M2 13h12"/>',
+  table:'<rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="M2 6h12M2 10h12M6 6v8"/>',
+  check:'<path d="M3 8.5l3.2 3L13 4.5"/>',x:'<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',msg:'<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>',share:'<path d="M6 3.5H3.5v9h9V10M9 2.5h4.5V7M13.5 2.5 7.5 8.5"/>'};
 function icon(k){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 16 16");s.setAttribute("aria-hidden","true");s.innerHTML=ICON[k];return s}
 async function adminBoot(){
   Seen.load();
-  const app=$("#app");const S={person:null,tab:"updates",q:"",data:null,f:{pr:[],st:[],tag:[],who:[]},view:"cards",sort:[],open:null,exp:null};
+  const app=$("#app");const S={person:null,tab:"any",q:"",data:null,f:{pr:[],st:[],tag:[],who:[]},view:"cards",sort:[],open:null,exp:null};
   document.addEventListener("click",e=>{if(!e.target.closest(".msel"))document.querySelectorAll("details.msel[open]").forEach(d=>d.open=false)});
   const arr=v=>Array.isArray(v)?v:v?[v]:[];
   try{const s=JSON.parse(localStorage.getItem("equipe_admin")||"{}");const f=s.f||{};
-    Object.assign(S,{person:s.person||null,tab:s.tab||"updates",view:["table","board"].includes(s.view)?s.view:"cards",sort:Array.isArray(s.sort)?s.sort:[],
+    Object.assign(S,{person:s.person||null,tab:s.tab||"any",view:["table","board"].includes(s.view)?s.view:"cards",sort:Array.isArray(s.sort)?s.sort:[],
       f:{pr:arr(f.pr),st:arr(f.st),tag:arr(f.tag),who:arr(f.who)}})}catch(e){}
   const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({person:S.person,tab:S.tab,f:S.f,view:S.view,sort:S.sort}))}catch(e){}};
   async function load(){document.querySelectorAll(".itemdlg").forEach(x=>x.remove());document.body.style.overflow="";
@@ -390,7 +554,7 @@ async function adminBoot(){
       &&(!F.tag.length||(i.tags||[]).some(t=>F.tag.includes(t)))
       &&(!all||!F.who.length||F.who.includes(i.person_slug)));
     const allTags=[...new Set(scope.flatMap(i=>i.tags||[]))].sort();
-    const q=S.q.toLowerCase();
+    const q=S.q.trim().toLowerCase();
     const isClosed=i=>["done","dropped"].includes(i.status);
     const tabs={any:i=>!isClosed(i),updates:i=>Seen.isNew(i)||i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status),
       shared:i=>i.shared&&!["done","dropped"].includes(i.status),
@@ -406,18 +570,19 @@ async function adminBoot(){
           c.addEventListener("change",()=>{F[key]=c.checked?[...F[key],v]:F[key].filter(x=>x!==v);save();render()});
           return h("label",{},c,t)})));
       d.addEventListener("toggle",()=>{if(d.open)S.open=key;else if(S.open===key)S.open=null});return d};
-    const anyF=F.pr.length||F.st.length||F.tag.length||F.who.length;
+    const anyF=F.pr.length||F.st.length||F.tag.length||(all&&F.who.length);
     const filters=h("div",{class:"row",style:"margin-bottom:12px"},
-      h("input",{type:"search",placeholder:"Search text, #tag or person",value:S.q,"aria-label":"Search",style:"flex:1 1 220px",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}}),
+      h("input",{type:"search",placeholder:"Search text, #tag or person",value:S.q,"aria-label":"Search",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}}),
       all?msel("Person","who",navOrder(people).filter(x=>typeof x==="object").map(x=>[x.slug,x.slug==="mine"?"Me":x.name])):null,
       msel("Priority","pr",[["1","P1"],["2","P2"],["3","P3"],["none","No priority"]]),
       msel("Status","st",[["unread","Unread updates"],...Object.entries(T.en.st)]),
       msel("Tag","tag",allTags.map(t=>[t,"#"+t])),
       anyF?h("button",{class:"ghost",onclick:()=>{S.f={pr:[],st:[],tag:[],who:[]};save();render()},text:"Clear filters"}):null);
     filters.className="filters";filters.removeAttribute("style");
-    const viewSeg=h("div",{class:"seg",role:"group","aria-label":"View"},[["board","Board"],["cards","Cards"],["table","Table"]].map(([v,t])=>h("button",{"aria-pressed":String(S.view===v),onclick:()=>{S.view=v;save();render()},text:t})));
+    const viewSeg=h("div",{class:"seg",role:"group","aria-label":"View"},[["board","Board"],["cards","Cards"],["table","Table"]].map(([v,t])=>h("button",{"aria-pressed":String(S.view===v),onclick:()=>{S.view=v;save();render()}},icon(v),t)));
     const board=S.view==="board";
-    const list=mine.filter(board?(i=>i.status!=="dropped"):(tabs[S.tab]||tabs.any)).filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q))
+    const matches=mine.filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q));
+    const list=matches.filter(board?(i=>i.status!=="dropped"):(tabs[S.tab]||tabs.any))
       .sort((a,b)=>(a.priority||9)-(b.priority||9));
     const COLS={who:{t:"Person",v:i=>pname[i.person_slug]==="JF (my to-dos)"?"Me":pname[i.person_slug]||""},item:{t:"Item",v:i=>i.vault_text.toLowerCase()},
       status:{t:"Status",v:i=>Object.keys(T.en.st).indexOf(i.status)},priority:{t:"Priority",v:i=>i.priority||9},
@@ -427,31 +592,46 @@ async function adminBoot(){
       if(x<y)return d==="asc"?-1:1;if(x>y)return d==="asc"?1:-1}return 0})}
     const totalUnread=people.reduce((a,x)=>a+x.unread_count,0);
     app.replaceChildren(
-      h("header",{class:"top"},h("div",{},h("h1",{text:"Team follow-ups"}),h("p",{class:"sub",text:`${totalUnread} unread update${totalUnread===1?"":"s"} · nothing is visible to a person until you share it`})),
-        h("button",{class:"ghost",onclick:load,text:"Refresh"})),
+      h("header",{class:"mast"},brand(),
+        h("button",{class:"ghost",title:"Show unread updates across the team",onclick:()=>{
+          S.person="all";S.tab="updates";S.view="cards";S.q="";S.f={pr:[],st:["unread"],tag:[],who:[]};S.scroll=0;save();render();
+        }},icon("msg"),totalUnread+" unread"),
+        h("button",{onclick:load},icon("refresh"),"Refresh")),
       h("div",{class:"grid"},
+        h("select",{class:"picker","aria-label":"Choose a list",onchange:e=>{S.person=e.target.value;save();render()}},
+          navOrder(people).filter(x=>x!=="sep").map(x=>x==="all"?
+            h("option",{value:"all",selected:all,text:"Everyone"}):
+            h("option",{value:x.slug,selected:x.slug===p.slug,text:(x.slug==="mine"?"My to-dos":x.name)+(x.unread_count?" · "+x.unread_count+" unread":"")}))),
         h("nav",{class:"people","aria-label":"Direct reports"},navOrder(people).map(x=>x==="sep"?h("hr",{class:"sep"}):x==="all"?h("button",{class:"person"+(all?" active":""),onclick:()=>{S.person="all";save();render()}},
-          h("span",{},"Everyone",h("small",{text:"All people, with the filters"}))):h("button",{class:"person"+(NAV_SUB.has(x.slug)?" sub":"")+(x.slug===p.slug?" active":""),onclick:()=>{S.person=x.slug;save();render()}},
-          h("span",{},x.slug==="mine"?"Me":x.name,h("small",{text:`${x.role} · ${x.shared_count}/${x.open_count} shared`})),
+          h("span",{class:"avatar"},icon("board")),"Everyone"):h("button",{class:"person"+(NAV_SUB.has(x.slug)?" sub":"")+(x.slug===p.slug?" active":""),onclick:()=>{S.person=x.slug;save();render()}},
+          h("span",{class:"avatar",text:x.slug==="mine"?"JF":x.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")}),
+          h("span",{class:"name"},x.slug==="mine"?"My to-dos":x.name,h("small",{text:`${x.role} · ${x.shared_count}/${x.open_count} shared`})),
           h("span",{class:"counts"},(n=>n?h("span",{class:"pill new",text:n+" new"}):null)(items.filter(i=>i.person_slug===x.slug&&!["done","dropped"].includes(i.status)&&Seen.isNew(i)).length),
             x.unread_count?h("span",{class:"pill new",title:"unread updates",text:String(x.unread_count)}):null)))),
         h("section",{},
           h("div",{class:"phead"},
             h("div",{},h("h2",{text:p.slug==="mine"?"My to-dos":p.name}),
               all?h("p",{class:"sub",text:`${list.length} item${list.length===1?"":"s"} across the team`}):
-              p.slug==="mine"?h("p",{class:"sub",text:"Mirror of your Organizer lists · Mark done ticks the vault at the next morning sync"}):
+              p.slug==="mine"?h("p",{class:"sub",text:"Completed tasks sync to Organizer each morning."}):
               h("p",{class:"sub",text:`${p.role?p.role+" · ":""}${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
             h("div",{class:"actions"},
-              (all||p.slug==="mine")?null:h("button",{onclick:()=>preview(p,items),text:"See their page"}),
-              (all||p.slug==="mine")?null:h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy their link"}),
+              (all||p.slug==="mine")?null:h("button",{onclick:()=>preview(p,items),text:"Preview"}),
+              (all||p.slug==="mine")?null:h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy link"}),
               h("button",{class:"primary",onclick:()=>addDialog(all?"mine":p.slug),text:"+ Add item"}))),
           h("div",{class:"toolbar"},
-            board?h("span",{}):h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()}},labels[k],h("span",{class:"n",text:String(mine.filter(tabs[k]).length)})))),
+            board?h("span",{}):h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()}},labels[k],h("span",{class:"n",text:String(matches.filter(tabs[k]).length)})))),
             viewSeg),
           filters,
-          board?boardView(list,all,pname,mine.filter(i=>i.status==="dropped").length):!list.length?h("p",{class:"empty",text:S.tab==="closed"?"Nothing closed yet.":"Nothing open here."}):S.view==="table"?table(list,all,COLS):S.tab==="closed"?closedList(list,all,pname):list.map(i=>adminCard(i,all?pname[i.person_slug]:null)))));
+          board?boardView(list,all,pname,matches.filter(i=>i.status==="dropped").length):!list.length?h("div",{class:"empty"},q||anyF?"No items match your filters.":S.tab==="updates"?"You’re all caught up.":S.tab==="closed"?"Nothing closed yet.":"No items in this view.",
+            q||anyF||S.tab!=="any"?h("p",{},h("button",{text:"Show all open items",onclick:()=>{S.q="";S.f={pr:[],st:[],tag:[],who:[]};S.tab="any";save();render()}})):null):S.view==="table"?table(list,all,COLS):S.tab==="closed"?closedList(list,all,pname):list.map(i=>{
+            const row=foldCard(adminCard(i,all?pname[i.person_slug]:null),i,S.exp===i.id);
+            row.ontoggle=()=>{if(row.isConnected)S.exp=row.open?i.id:S.exp===i.id?null:S.exp};
+            return row;
+          }))));
     Seen.mark(list);
-    if(S.shownPerson!==S.person){S.shownPerson=S.person;const a=$(".person.active");if(a&&matchMedia("(max-width:760px)").matches)a.scrollIntoView({inline:"center",block:"nearest"})}
+    const active=$(".person.active");
+    if(active)active.parentElement.scrollTop=S.scroll||0;
+    $(".people").onscroll=e=>{S.scroll=e.target.scrollTop};
   }
   // When an item was closed: its last status update, else its last update. Items the vault ticked without a portal update have no date.
   function closedAt(i){const u=[...(i.updates||[])].reverse().find(u=>u.status==="done"||u.status==="dropped");return (u&&u.created_at)||i.last_update_at||null}
@@ -556,27 +736,27 @@ async function adminBoot(){
   }
   // Read-only preview of a person's page: their language, only what is shared with them, newest first.
   function preview(p,items){
-    const L=T[p.lang]||T.pt, lang=p.lang;
+    const L=reportLanguage(p.lang), lang=p.lang;
     const mine=items.filter(i=>i.person_slug===p.slug&&i.shared&&!["dropped","gone_from_vault"].includes(i.status))
       .sort((a,b)=>(a.status==="done")-(b.status==="done")||String(b.last_update_at||b.shared_at||"").localeCompare(String(a.last_update_at||a.shared_at||"")));
     const line=u=>{if(u.author==="system"){const st=(u.body||"").replace("status:","");return h("div",{class:"msg sys",text:((L.sys&&L.sys[st])||st)+" · "+fmtDT(u.created_at,lang)})}
       const theirs=u.author==="report";const st=u.status?` · ${L.st[u.status]||u.status}`:"";
       return h("div",{class:"msg"+(theirs?" mine":"")},h("span",{class:"who",text:`${theirs?L.you:L.jf} · ${fmtDT(u.created_at,lang)}${st}`}),u.body)};
-    const card=i=>h("article",{class:"card"},
+    const card=(i,n)=>foldCard(h("article",{class:"card"},
       h("p",{class:"item-title",text:i.title_local||i.title||i.vault_text}),
       h("div",{class:"meta"},h("span",{class:`pill s-${i.status}`,text:L.st[i.status]||i.status}),
         i.due?h("span",{text:`${L.due}: ${fmtDate(i.due,lang)}`}):null,
         i.shared_at?h("span",{text:`${L.since} ${fmtDate(i.shared_at,lang)}`}):null),
       i.updates.length?h("div",{class:"thread"},i.updates.map(line)):null,
       i.status==="done"?h("p",{class:"sub",text:L.closed}):h("div",{class:"post"},
-        h("textarea",{placeholder:L.write,disabled:true}),h("div",{class:"row"},h("select",{disabled:true},h("option",{text:L.keep})),h("button",{class:"primary",disabled:true,text:L.send}))));
+        h("textarea",{placeholder:L.write,disabled:true}),h("div",{class:"row"},h("select",{disabled:true},h("option",{text:L.keep})),h("button",{class:"primary",disabled:true,text:L.send})))),i,n===0&&i.status!=="done");
     const open=mine.filter(i=>i.status!=="done"),done=mine.filter(i=>i.status==="done");
     const first=(p.name||"").split(/[\s(]/)[0];
     const close=()=>{ov.remove();document.body.style.overflow=""};
     const ov=h("div",{class:"preview",role:"dialog","aria-modal":"true","aria-label":"Preview of "+p.name+"'s page",onclick:e=>{if(e.target===ov)close()}},
       h("div",{class:"previewbox"},
         h("div",{class:"previewbar"},h("span",{text:`Preview: ${p.name}'s page, as they see it · read-only`}),h("button",{onclick:close,text:"Close"})),
-        h("div",{class:"wrap"},
+        h("div",{class:"wrap"},h("div",{class:"mast"},brand()),
           h("header",{class:"top"},h("div",{},h("h1",{text:L.hello?L.hello(first):first}),h("p",{class:"sub",text:L.sub||""}))),
           open.length?open.map(card):h("p",{class:"empty",text:L.none}),
           done.length?h("details",{},h("summary",{text:`${L.done} (${done.length})`}),done.map(card)):null)));
@@ -703,13 +883,15 @@ async function adminBoot(){
       h("p",{class:"item-title"},...itemText(i.vault_text)),
       h("div",{class:"meta"},h("span",{class:`pill s-${i.status}`,text:T.en.st[i.status]||i.status}),
         who?h("strong",{text:who}):null,
+        own?null:h("span",{},icon(i.shared?"share":"lock"),i.shared?" Shared":" Private"),
         Seen.isNew(i)?h("span",{class:"pill new",text:"New"}):null,
         i.priority?h("span",{class:`pill p${i.priority}`,text:"P"+i.priority}):null,
         (i.tags||[]).map(t=>h("span",{class:"tag",text:"#"+t})),
+        i.due?h("span",{text:"Due "+fmtDate(i.due,"en")}):null,
         i.pending_add?h("span",{title:"Added in the portal; the morning sync writes it into your vault",text:"· reaches the vault at the next sync"}):null,
         i.meta_pending?h("span",{title:"Written into your vault at the next morning sync",text:"· vault sync pending"}):null,
         i.jf_unread?h("span",{class:"pill new",text:"New update"}):null,
-        i.created_at?h("span",{title:"First added to your vault list",text:"added "+fmtDate(i.created_at,"en")}):null,
+        !i.last_update_at&&i.created_at?h("span",{title:"First added to your vault list",text:"added "+fmtDate(i.created_at,"en")}):null,
         i.last_update_at?h("span",{text:"updated "+fmtDT(i.last_update_at,"en")}):null,
         i.title_local&&i.shared?h("span",{text:"translated"}):null),
       metaEdit,
