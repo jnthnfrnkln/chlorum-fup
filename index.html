@@ -9,6 +9,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
+<script>
+const systemTheme=matchMedia("(prefers-color-scheme: dark)");
+let preferredTheme;
+try{preferredTheme=localStorage.getItem("chlorum_theme")}catch{}
+function applyTheme(){
+  document.documentElement.dataset.theme=preferredTheme||(systemTheme.matches?"dark":"light");
+  document.querySelectorAll(".theme").forEach(btn=>updateThemeButton(btn));
+}
+applyTheme();
+systemTheme.addEventListener("change",applyTheme);
+</script>
 <style>
 :root{
   --bg:#f6f5f1;--side:#efede7;--surface:#fff;--sunk:#f3f2ee;--ink:#1b1d1f;--ink2:#3d4145;--muted:#62666b;--faint:#8b8f94;
@@ -22,13 +33,13 @@
   --ease:cubic-bezier(.2,.8,.2,1);
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root{
+:root[data-theme=dark]{
   --bg:#131416;--side:#18191c;--surface:#1d1f22;--sunk:#17181b;--ink:#ecebe7;--ink2:#cfcdc8;--muted:#a2a3a5;--faint:#7e8083;
   --line:#2c2e32;--line2:#3a3d42;
   --accent:#4fb39a;--accent-hover:#63c4ab;--accent-ink:#0c1d18;--accent-soft:#17302a;
   --warn:#e9ad5a;--warn-bg:#352612;--bad:#f08f88;--bad-bg:#3a1c1a;--ok:#5ec39c;--ok-bg:#16302a;--info:#8fb3ea;--info-bg:#1a2840;
   --chip:#26282c;--gold:#d9ad48;--gold-bg:#2c2614;--shadow:none;--shadow-lg:0 12px 32px -8px rgba(0,0,0,.6);color-scheme:dark;
-}}
+}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-feature-settings:"cv11";-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
@@ -85,13 +96,10 @@ details>summary{cursor:pointer;color:var(--muted);margin:22px 0 10px;font-weight
 /* layout: quiet sidebar on its own neutral layer, content on the canvas */
 .grid{display:grid;grid-template-columns:248px minmax(0,1fr);gap:28px;align-items:start}
 .people{position:sticky;top:16px;display:flex;flex-direction:column;gap:1px;max-height:calc(100vh - 32px);overflow:auto;padding:6px;background:var(--side);border-radius:12px}
-.people hr.sep{border:0;border-top:1px solid var(--line2);margin:6px 8px;flex:0 0 auto}
 .person{display:flex;justify-content:space-between;gap:8px;width:100%;height:auto;min-height:44px;text-align:left;font-weight:550;font-size:13.5px;padding:7px 10px;align-items:center;border:0;background:transparent;border-radius:8px;color:var(--ink)}
 .person:hover{background:color-mix(in srgb,var(--ink) 5%,transparent);border:0}
 .person.active{background:var(--surface);box-shadow:var(--shadow),0 0 0 1px var(--line)}
 .person small{color:var(--muted);display:block;font-weight:400;font-size:11.5px;margin-top:1px}
-.person.sub{width:calc(100% - 18px);margin-left:18px;min-height:40px;font-weight:500;position:relative}
-.person.sub::before{content:"";position:absolute;left:-10px;top:-1px;bottom:-1px;border-left:1px solid var(--line2)}
 .counts{display:flex;gap:4px;flex-shrink:0}
 .counts .pill{height:19px;padding:0 7px;font-size:11px}
 /* section heading and toolbar */
@@ -113,7 +121,7 @@ details>summary{cursor:pointer;color:var(--muted);margin:22px 0 10px;font-weight
 .vault{color:var(--muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px}
 .lbl{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--muted);background:var(--chip);border-radius:5px;padding:1px 6px;margin-right:7px;vertical-align:2px}
 .lbl.Life{color:#7a4d8a;background:#f3eaf6}.lbl.COS{color:var(--info);background:var(--info-bg)}
-@media (prefers-color-scheme:dark){.lbl.Life{color:#cfa6dc;background:#2d2233}}
+[data-theme=dark] .lbl.Life{color:#cfa6dc;background:#2d2233}
 .theysee{font-size:13.5px;color:var(--ink2);margin:6px 0 4px}.theysee b{font-weight:600;color:var(--muted);font-size:12px;margin-right:4px}
 .switch{display:inline-flex;align-items:center;gap:8px;font-weight:550;font-size:13.5px;cursor:pointer;user-select:none;margin-top:10px}
 .switch input{width:17px;height:17px;accent-color:var(--accent);margin:0}
@@ -191,16 +199,11 @@ button.small{height:28px;font-size:12px;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:9px;font-weight:550;font-size:13.5px;box-shadow:var(--shadow-lg);opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;max-width:calc(100% - 32px);z-index:30}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr);gap:14px}
-  /* phones: 16px controls (no iOS zoom on focus), people and tabs as one swipeable row */
+  /* phones: 16px controls (no iOS zoom on focus), tabs in one swipeable row */
   input,select,textarea,button{font-size:16px!important}
   .wrap{padding:16px 14px 60px}
   header.top{margin-bottom:14px}
-  .people{position:static;flex-direction:row;gap:4px;overflow-x:auto;max-height:none;scrollbar-width:none;margin:0 -14px;padding:6px 14px;border-radius:0;-webkit-overflow-scrolling:touch}
-  .people::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
-  .person{width:auto;flex:0 0 auto;margin:0;padding:0 12px;min-height:38px;gap:6px}
-  .person small{display:none}
-  .person.sub{width:auto;margin-left:0;font-weight:400;color:var(--ink2)}.person.sub::before{display:none}
-  .people hr.sep{border:0;border-left:1px solid var(--line2);margin:6px 2px;flex:0 0 auto;align-self:stretch}
+  .tabs::-webkit-scrollbar{display:none}
   .phead h2{font-size:18px}
   .phead .actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}.phead .actions button.primary{grid-column:1/-1;order:-1}.phead .actions button:only-child{grid-column:1/-1}
   .toolbar{flex-direction:column-reverse;align-items:stretch;gap:6px}
@@ -232,8 +235,6 @@ button.small{height:28px;font-size:12px;color:var(--muted)}
 }
 /* Personal-link screen */
 svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-.brand{display:flex;align-items:center;gap:9px;font-size:24px;font-weight:650;letter-spacing:-1px;color:var(--ink)}
-.brand svg{width:32px;height:32px;color:var(--accent);fill:currentColor;stroke:none}
 .wrap:has(>.access){padding:0;max-width:none}
 .access{min-height:100svh;display:grid;place-items:center;padding:96px 18px;background:#eef3e8 url(valley.svg) center/100% 100% no-repeat;color:#153c35;color-scheme:light;--ink:#153c35;--accent:#126452;--accent-hover:#094c40;--accent-ink:white;--accent-soft:#deeee8;--faint:#778883}
 .access header{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:30px 4vw}
@@ -261,7 +262,7 @@ svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:
   .entry{padding:27px 22px 24px}
   .entry h1{font-size:32px}
   .access header{padding:18px}
-  .brand{font-size:21px}
+
 }
 /* Workspace */
 @media(min-width:761px){
@@ -271,14 +272,10 @@ svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:
 }
 .meta svg{width:14px;height:14px;vertical-align:-2px}
 @media(max-width:370px){
-  .mast .brand{font-size:18px;gap:4px}
-  .mast .brand svg{width:23px}
-  .mast button svg{display:none}
+  .mast button.ghost svg{display:none}
 }
 
-@media(prefers-color-scheme:light){
-  :root{--bg:#f6f8f5;--side:#ebf0eb;--ink:#172f2a;--muted:#596b65;--line:#dfe6e0;--line2:#ccd6cf;--chip:#edf1ee;--sunk:#f5f7f5;--accent:#116351}
-}
+:root[data-theme=light]{--bg:#f6f8f5;--side:#ebf0eb;--ink:#172f2a;--muted:#596b65;--line:#dfe6e0;--line2:#ccd6cf;--chip:#edf1ee;--sunk:#f5f7f5;--accent:#116351}
 .admin #app{max-width:1480px;padding:0 clamp(22px,4vw,64px) 80px}
 .mast{display:flex;align-items:center;gap:16px;padding:21px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
 .mast .brand{margin-right:auto}
@@ -293,7 +290,6 @@ svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:
 .person .name{white-space:normal;overflow-wrap:anywhere;min-width:0}
 .avatar{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--side);color:var(--accent);font-weight:600}
 .person.active .avatar{background:var(--surface)}
-.person.sub{margin-top:0}
 .phead{margin-bottom:22px;align-items:center}
 .phead h2,.top h1{font-size:34px;margin-bottom:6px}
 .toolbar{flex-wrap:wrap-reverse;margin-bottom:18px}
@@ -337,6 +333,39 @@ svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:
   .filters{gap:6px}
   .msel>summary{font-size:12px;padding-left:9px;padding-right:24px}
   .actions button{padding:0 6px}
+}
+.brand{width:156px;flex:none;position:relative;margin-right:auto}
+.brand img{display:block;width:100%;height:auto}
+[data-theme=dark] .brand img{filter:brightness(0) invert(1)}
+/* The drop and SOLUTIONS line share the same blue in the two-tone mark. */
+[data-theme=dark] .brand::after{content:"";position:absolute;inset:0;background:#79b7e5;mask:url(chlorum.png) center/contain no-repeat;clip-path:polygon(41% 0,54% 0,54% 72%,100% 72%,100% 100%,0 100%,0 72%,41% 72%)}
+button.theme{width:35px;padding:0;flex:none;border-radius:50%;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+.access header{gap:15px}
+[data-theme=dark] .access{color-scheme:dark;color:#eef7ff;--ink:#eef7ff;--accent:#79b7e5;--accent-hover:#98cdf5;--accent-ink:#102336;--accent-soft:#22394d;--faint:#98aaba;background-image:linear-gradient(#071727ed,#0d2338c9 60%,#05132480),url(valley.svg)}
+[data-theme=dark] .entry{background:#142334;border-color:#314153}
+[data-theme=dark] .entry>p,[data-theme=dark] .entry small,[data-theme=dark] .field svg{color:#b4c4d4}
+[data-theme=dark] .field input{background:#0c1826;border-color:#405469;color:var(--ink)}
+[data-theme=dark] .emblem{background:var(--accent-soft)}
+[data-theme=dark] .entry .err{color:var(--bad)}
+[data-theme=dark] select option{background:var(--surface);color:var(--ink)}
+@media(min-width:761px){
+  .people{overflow:visible;gap:12px}
+  .nameSearch{position:relative}
+  .nameSearch svg{position:absolute;left:11px;top:10px;color:var(--muted)}
+  .nameSearch input[type=search]{width:100%;padding-left:35px}
+  .roster{overflow:auto;overscroll-behavior:contain;display:grid;gap:3px;padding:2px}
+  .personRow{display:flex;align-items:center}
+  .personRow.child{margin-left:18px;border-left:1px solid var(--line2);padding-left:5px}
+  .personRow .person{flex:1;min-width:0;width:auto;gap:7px;padding:8px 6px}
+  .disclose{border:none;background:transparent;color:var(--muted);padding:0;width:28px}
+  .disclose[aria-expanded=false] svg{transform:rotate(-90deg)}
+}
+@media(max-width:550px){
+  .brand{width:clamp(106px,32vw,140px)}
+  .mast .theme svg{display:block}
+  .access header{gap:8px}
+  .admin #app>.mast button:last-child{width:34px;font-size:0!important;gap:0;padding:0}
+  .admin #app>.mast button:last-child svg{display:block}
 }
 </style>
 </head>
@@ -389,7 +418,23 @@ const accessCopy={
   pt:["Acompanhamento","Cole o link pessoal enviado pelo JF para ver suas tarefas e enviar atualizações.","Link pessoal","Cole seu link aqui","Acessar tarefas","Não compartilhe seu link pessoal.","Link inválido ou expirado. Peça um novo ao JF.","Não foi possível conectar ao servidor.","Tentar novamente","Idioma"],
   es:["Seguimiento","Pega el enlace personal que te envió JF para ver tus tareas y enviar novedades.","Enlace personal","Pega tu enlace aquí","Ver tareas","No compartas tu enlace personal.","Enlace inválido o vencido. Pide uno nuevo a JF.","No se pudo conectar al servidor.","Reintentar","Idioma"]
 };
-function brand(){return h("div",{class:"brand"},icon("leaf"),"Chlorum")}
+function brand(){return h("div",{class:"brand"},h("img",{src:"chlorum.png",alt:"Chlorum Solutions",width:350,height:84}))}
+function themeButton(){
+  const lang=document.documentElement.lang.slice(0,2);
+  const label=({pt:"Tema escuro",es:"Tema oscuro"})[lang]||"Dark theme";
+  const btn=h("button",{class:"theme",type:"button",title:label,"aria-label":label,onclick:()=>{
+    preferredTheme=document.documentElement.dataset.theme==="dark"?"light":"dark";
+    try{localStorage.setItem("chlorum_theme",preferredTheme)}catch{}
+    applyTheme();
+  }});
+  updateThemeButton(btn);
+  return btn;
+}
+function updateThemeButton(btn){
+  const dark=document.documentElement.dataset.theme==="dark";
+  btn.setAttribute("aria-pressed",String(dark));
+  btn.replaceChildren(icon(dark?"sun":"moon"));
+}
 function landing(why,lang=navigator.language.slice(0,2)){
   const [title,description,label,hint,go,privacy,bad,down,retry,language]=accessCopy[lang]||accessCopy.en;
   document.title=title+" · Chlorum";
@@ -409,7 +454,7 @@ function landing(why,lang=navigator.language.slice(0,2)){
     location.reload();
   };
   $("#app").replaceChildren(h("main",{class:"access"},
-    h("header",{},brand(),h("label",{},icon("globe"),select)),
+    h("header",{},brand(),themeButton(),h("label",{},icon("globe"),select)),
     h("section",{class:"entry"},
       h("div",{class:"emblem"},icon("inbox")),
       h("h1",{text:title}),h("p",{text:why==="down"?down:description}),
@@ -453,7 +498,7 @@ async function reportBoot(){
     const open=items.filter(i=>!["done"].includes(i.status));
     const done=items.filter(i=>i.status==="done");
     app.replaceChildren(...[
-      h("div",{class:"mast"},brand()),
+      h("div",{class:"mast"},brand(),themeButton()),
       h("header",{class:"top"},h("div",{},h("h1",{text:L.hello(first)}),h("p",{class:"sub",text:L.sub}))),
       open.length?open.map(i=>reportCard(i,L,i.id===(current||open[0].id))):h("p",{class:"empty",text:L.none}),
       done.length?h("details",{},h("summary",{text:`${L.done} (${done.length})`}),done.map(i=>reportCard(i,L))):null
@@ -504,21 +549,22 @@ const Seen={ids:new Set(),fresh:new Set(),
   isNew(i){return this.fresh.has(i.id)||(!this.ids.has(i.id)&&i.created_at>=NEW_SINCE)},
   mark(list){let ch=false;for(const i of list)if(!this.ids.has(i.id)){if(i.created_at>=NEW_SINCE)this.fresh.add(i.id);this.ids.add(i.id);ch=true}
     if(ch)try{localStorage.setItem("equipe_seen",JSON.stringify([...this.ids]))}catch(e){}}};
-// JF's order for the people list: his own list and Hersch, then Everyone, then the directors.
-// Team order; the people in NAV_SUB sit under the person before them (their manager) and are indented.
-const NAV_TOP=["mine","hersch","daniel","neil"], NAV_TEAM=["duque","andres","newton","raphael","juliano","rogerio","joao","carol","tenorio","eduardo","revoredo","adelini","sol","karina","jessica"];
-const NAV_SUB=new Set(["daniel","neil","andres","newton","raphael","juliano","carol","eduardo","revoredo","karina","jessica"]);
+const TEAM=["mine","all","hersch","daniel","neil","duque","andres","newton","raphael","juliano","rogerio","joao","carol","tenorio","eduardo","revoredo","adelini","sol","karina","jessica"];
+const MANAGER={daniel:"hersch",neil:"hersch",andres:"duque",newton:"duque",raphael:"duque",juliano:"duque",
+  carol:"joao",eduardo:"tenorio",revoredo:"tenorio",karina:"sol",jessica:"sol"};
 function navOrder(people){
-  const by=Object.fromEntries(people.map(x=>[x.slug,x])), known=new Set([...NAV_TOP,...NAV_TEAM]);
-  const pick=l=>l.map(s=>by[s]).filter(Boolean);
-  return [...pick(NAV_TOP),"sep","all","sep",...pick(NAV_TEAM),...people.filter(x=>!known.has(x.slug))];
+  const by=new Map(people.map(x=>[x.slug,x]));
+  return [...TEAM.map(s=>s==="all"?s:by.get(s)).filter(Boolean),...people.filter(x=>!TEAM.includes(x.slug))];
 }
 const langName=l=>l==="es"?"Spanish":l==="en"?"English":"Portuguese";
 // "[Chlorum] text" -> small list label + text (JF's own items carry their list in front)
 function splitList(t){const m=/^\[(Chlorum|Life|COS)\]\s*/.exec(t||"");return m?[m[1],t.slice(m[0].length)]:[null,t||""]}
 function itemText(t){const [l,rest]=splitList(t);return [l?h("span",{class:"lbl "+l,text:l}):null,rest]}
 const ICON={
-  leaf:'<path d="M1 7A7 7 0 0 1 8 0v7A7 7 0 0 1 1 7M1 9a7 7 0 0 1 7 7A7 7 0 0 1 1 9M9 7a6 6 0 0 1 6-6v6zm0 9V8h6a8 8 0 0 1-6 8"/>',
+  moon:'<path d="M14 10A6.4 6.4 0 0 1 6 2a6.4 6.4 0 1 0 8 8Z"/>',
+  sun:'<circle cx="8" cy="8" r="3"/><path d="M8 1v1M8 14v1M1 8h1M14 8h1M3 3l.7.7M12.3 12.3l.7.7M3 13l.7-.7M12.3 3.7l.7-.7"/>',
+  chevron:'<path d="m4 6 4 4 4-4"/>',
+  search:'<circle cx="6.7" cy="6.7" r="5"/><path d="m10.5 10.5 4 4"/>',
   globe:'<circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="3" ry="6.5"/><path d="M2 8h12"/>',
   inbox:'<rect x="2" y="2" width="12" height="12" rx="3"/><path d="M5 8l2 2 4-4"/>',
   link:'<path d="M6 5l2-2a3.6 3.6 0 0 1 5 5l-2 2M10 11l-2 2a3.6 3.6 0 0 1-5-5l2-2M6 10l4-4"/>',
@@ -532,16 +578,59 @@ const ICON={
 function icon(k){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 16 16");s.setAttribute("aria-hidden","true");s.innerHTML=ICON[k];return s}
 async function adminBoot(){
   Seen.load();
-  const app=$("#app");const S={person:null,tab:"any",q:"",data:null,f:{pr:[],st:[],tag:[],who:[]},view:"cards",sort:[],open:null,exp:null};
+  const app=$("#app");const S={nameQuery:"",collapsed:new Set(),person:null,tab:"any",q:"",data:null,f:{pr:[],st:[],tag:[],who:[]},view:"cards",sort:[],open:null,exp:null};
   document.addEventListener("click",e=>{if(!e.target.closest(".msel"))document.querySelectorAll("details.msel[open]").forEach(d=>d.open=false)});
   const arr=v=>Array.isArray(v)?v:v?[v]:[];
   try{const s=JSON.parse(localStorage.getItem("equipe_admin")||"{}");const f=s.f||{};
-    Object.assign(S,{person:s.person||null,tab:s.tab||"any",view:["table","board"].includes(s.view)?s.view:"cards",sort:Array.isArray(s.sort)?s.sort:[],
+    Object.assign(S,{collapsed:new Set(arr(s.collapsed)),person:s.person||null,tab:s.tab||"any",view:["table","board"].includes(s.view)?s.view:"cards",sort:Array.isArray(s.sort)?s.sort:[],
       f:{pr:arr(f.pr),st:arr(f.st),tag:arr(f.tag),who:arr(f.who)}})}catch(e){}
-  const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({person:S.person,tab:S.tab,f:S.f,view:S.view,sort:S.sort}))}catch(e){}};
+  const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({collapsed:[...S.collapsed],person:S.person,tab:S.tab,f:S.f,view:S.view,sort:S.sort}))}catch(e){}};
   async function load(){document.querySelectorAll(".itemdlg").forEach(x=>x.remove());document.body.style.overflow="";
     try{S.data=await call("admin_list")}catch(e){app.replaceChildren(h("p",{class:"empty err",text:"Could not load: "+e.message}));return}
     if(!S.person&&S.data.people[0])S.person=(S.data.people.find(x=>x.slug==="mine")||S.data.people[0]).slug;render()}
+  function directory(people,items){
+    const nav=h("nav",{class:"people","aria-label":"Team"});
+    const rows=h("div",{class:"roster"});
+    const search=h("input",{type:"search",placeholder:"Search names","aria-label":"Search names",value:S.nameQuery,
+      oninput:()=>{S.nameQuery=search.value;draw();rows.scrollTop=0}});
+    const normalized=s=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();
+    const choose=slug=>{S.person=slug;save();render()};
+    function draw(){
+      const q=normalized(search.value);
+      rows.replaceChildren();
+      for(const x of navOrder(people)){
+        const everyone=x==="all";
+        const slug=everyone?"all":x.slug;
+        const name=everyone?"Everyone":slug==="mine"?"JF":x.name;
+        const manager=MANAGER[slug];
+        if(q && !normalized(name+" "+slug).includes(q))continue;
+        if(!q && manager && S.collapsed.has(manager) && people.some(p=>p.slug===manager))continue;
+        const active=slug===S.person;
+        const initials=name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");
+        const n=items.filter(i=>i.person_slug===slug&&!["done","dropped"].includes(i.status)&&Seen.isNew(i)).length;
+        const button=h("button",{class:"person"+(active?" active":""),"aria-current":active?"page":null,onclick:()=>choose(slug)},
+          h("span",{class:"avatar","aria-hidden":"true"},everyone?icon("board"):slug==="mine"?icon("inbox"):initials),
+          h("span",{class:"name"},name,everyone?null:h("small",{text:slug==="mine"?"My to-dos":[x.role,x.shared_count+"/"+x.open_count+" shared"].filter(Boolean).join(" · ")})),
+          h("span",{class:"counts"},n?h("span",{class:"pill new",text:n+" new"}):null,
+            x.unread_count?h("span",{class:"pill new",title:"Unread updates",text:String(x.unread_count)}):null));
+        const row=h("div",{class:"personRow"+(manager&&!q?" child":"")},button);
+        if(!q&&people.some(p=>MANAGER[p.slug]===slug)){
+          const expanded=!S.collapsed.has(slug);
+          const label=(expanded?"Collapse ":"Expand ")+name+"’s team";
+          const toggleIndex=rows.querySelectorAll(".disclose").length;
+          row.append(h("button",{class:"disclose",title:label,"aria-label":label,"aria-expanded":String(expanded),onclick:()=>{
+            if(expanded)S.collapsed.add(slug);else S.collapsed.delete(slug);
+            save();draw();rows.querySelectorAll(".disclose")[toggleIndex].focus({preventScroll:true});
+          }},icon("chevron")));
+        }
+        rows.append(row);
+      }
+      if(!rows.childElementCount)rows.append(h("p",{class:"sub",role:"status"},"No matching names"));
+    }
+    nav.append(h("div",{class:"nameSearch"},icon("search"),search),rows);
+    draw();
+    return nav;
+  }
   function render(){
     const {people,items}=S.data;
     const all=S.person==="all";
@@ -572,7 +661,7 @@ async function adminBoot(){
       d.addEventListener("toggle",()=>{if(d.open)S.open=key;else if(S.open===key)S.open=null});return d};
     const anyF=F.pr.length||F.st.length||F.tag.length||(all&&F.who.length);
     const filters=h("div",{class:"row",style:"margin-bottom:12px"},
-      h("input",{type:"search",placeholder:"Search text, #tag or person",value:S.q,"aria-label":"Search",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$("input[type=search]");n.focus();n.setSelectionRange(pos,pos)}}),
+      h("input",{type:"search",placeholder:"Search text, #tag or person",value:S.q,"aria-label":"Search",oninput:e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$(".filters input[type=search]");n.focus();n.setSelectionRange(pos,pos)}}),
       all?msel("Person","who",navOrder(people).filter(x=>typeof x==="object").map(x=>[x.slug,x.slug==="mine"?"Me":x.name])):null,
       msel("Priority","pr",[["1","P1"],["2","P2"],["3","P3"],["none","No priority"]]),
       msel("Status","st",[["unread","Unread updates"],...Object.entries(T.en.st)]),
@@ -592,22 +681,17 @@ async function adminBoot(){
       if(x<y)return d==="asc"?-1:1;if(x>y)return d==="asc"?1:-1}return 0})}
     const totalUnread=people.reduce((a,x)=>a+x.unread_count,0);
     app.replaceChildren(
-      h("header",{class:"mast"},brand(),
+      h("header",{class:"mast"},brand(),themeButton(),
         h("button",{class:"ghost",title:"Show unread updates across the team",onclick:()=>{
           S.person="all";S.tab="updates";S.view="cards";S.q="";S.f={pr:[],st:["unread"],tag:[],who:[]};S.scroll=0;save();render();
         }},icon("msg"),totalUnread+" unread"),
-        h("button",{onclick:load},icon("refresh"),"Refresh")),
+        h("button",{onclick:load,title:"Refresh"},icon("refresh"),"Refresh")),
       h("div",{class:"grid"},
         h("select",{class:"picker","aria-label":"Choose a list",onchange:e=>{S.person=e.target.value;save();render()}},
-          navOrder(people).filter(x=>x!=="sep").map(x=>x==="all"?
+          navOrder(people).map(x=>x==="all"?
             h("option",{value:"all",selected:all,text:"Everyone"}):
-            h("option",{value:x.slug,selected:x.slug===p.slug,text:(x.slug==="mine"?"My to-dos":x.name)+(x.unread_count?" · "+x.unread_count+" unread":"")}))),
-        h("nav",{class:"people","aria-label":"Direct reports"},navOrder(people).map(x=>x==="sep"?h("hr",{class:"sep"}):x==="all"?h("button",{class:"person"+(all?" active":""),onclick:()=>{S.person="all";save();render()}},
-          h("span",{class:"avatar"},icon("board")),"Everyone"):h("button",{class:"person"+(NAV_SUB.has(x.slug)?" sub":"")+(x.slug===p.slug?" active":""),onclick:()=>{S.person=x.slug;save();render()}},
-          h("span",{class:"avatar",text:x.slug==="mine"?"JF":x.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")}),
-          h("span",{class:"name"},x.slug==="mine"?"My to-dos":x.name,h("small",{text:`${x.role} · ${x.shared_count}/${x.open_count} shared`})),
-          h("span",{class:"counts"},(n=>n?h("span",{class:"pill new",text:n+" new"}):null)(items.filter(i=>i.person_slug===x.slug&&!["done","dropped"].includes(i.status)&&Seen.isNew(i)).length),
-            x.unread_count?h("span",{class:"pill new",title:"unread updates",text:String(x.unread_count)}):null)))),
+            h("option",{value:x.slug,selected:x.slug===p.slug,text:(x.slug==="mine"?"JF · My to-dos":x.name)+(x.unread_count?" · "+x.unread_count+" unread":"")}))),
+        directory(people,items),
         h("section",{},
           h("div",{class:"phead"},
             h("div",{},h("h2",{text:p.slug==="mine"?"My to-dos":p.name}),
@@ -629,9 +713,9 @@ async function adminBoot(){
             return row;
           }))));
     Seen.mark(list);
-    const active=$(".person.active");
-    if(active)active.parentElement.scrollTop=S.scroll||0;
-    $(".people").onscroll=e=>{S.scroll=e.target.scrollTop};
+    const roster=$(".roster");
+    roster.scrollTop=S.scroll||0;
+    roster.onscroll=()=>{S.scroll=roster.scrollTop};
   }
   // When an item was closed: its last status update, else its last update. Items the vault ticked without a portal update have no date.
   function closedAt(i){const u=[...(i.updates||[])].reverse().find(u=>u.status==="done"||u.status==="dropped");return (u&&u.created_at)||i.last_update_at||null}
