@@ -370,6 +370,41 @@ button.theme{width:35px;padding:0;flex:none;border-radius:50%;color:var(--ink);b
   .admin #app>.mast button:last-child{width:34px;font-size:0!important;gap:0;padding:0}
   .admin #app>.mast button:last-child svg{display:block}
 }
+/* Personal daily plan */
+.actions .todayToggle.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.planHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.planHead h3{margin:0;font-size:17px;letter-spacing:-.025em}
+.planHead span,.dropHint{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.buckets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 24px;align-items:start}
+.buckets .planDrop{background:var(--side);border-radius:12px;padding:10px}
+.buckets .planHead{padding:4px}
+.buckets strong:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:8px}
+.buckets section:nth-child(2) strong:before{background:var(--gold)}
+.buckets section:last-child strong:before{background:var(--accent)}
+.planDrop.over{outline:2px dashed var(--accent);outline-offset:2px}
+.dropHint{display:grid;place-items:center;border-radius:8px;border:1px dashed var(--line2);height:78px;margin-top:9px}
+.planTask{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:12px;background:var(--surface)}
+.planTask[draggable=true]{cursor:grab}
+.planText{overflow-wrap:anywhere;font-weight:500}
+.planTask.completed .planText{color:var(--muted);text-decoration:line-through}
+.late{display:block;color:var(--bad);margin-top:3px}
+.buckets .planTask{grid-template-columns:auto minmax(0,1fr);align-items:start;margin-top:9px;border-radius:8px;box-shadow:var(--shadow)}
+.buckets .daySelect{grid-column:2;justify-self:start;max-width:100%;background-color:var(--sunk);border:0}
+.daySelect{font-size:13px;height:33px}
+.backlogRows{border:1px solid var(--line);border-radius:11px;overflow:hidden;margin:12px 0}
+.backlogRows .planTask+.planTask{border-top:1px solid var(--line)}
+.backlogRows .sub{padding:14px}
+.daily input[type=search]{width:min(50%,280px)}
+@media(max-width:1000px){
+  .buckets{grid-template-columns:1fr;gap:8px}
+  .dropHint{height:36px}
+}
+@media(max-width:760px){
+  .phead .actions:has(.todayToggle) button.primary{grid-column:auto;order:0}
+  .planTask{grid-template-columns:auto minmax(0,1fr);gap:6px 10px}
+  .daySelect{grid-column:2;justify-self:start;max-width:100%;height:38px}
+  .planText button.linkish{font-size:14px!important}
+}
 </style>
 </head>
 <body>
@@ -582,16 +617,145 @@ const ICON={
 function icon(k){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 16 16");s.setAttribute("aria-hidden","true");s.innerHTML=ICON[k];return s}
 async function adminBoot(){
   Seen.load();
-  const app=$("#app");const S={nameQuery:"",collapsed:new Set(),person:null,tab:"any",q:"",data:null,f:{pr:[],st:[],tag:[],who:[]},view:"cards",sort:[],open:null,exp:null};
+  const app=$("#app");const S={today:false,nameQuery:"",collapsed:new Set(),person:null,tab:"any",q:"",data:null,f:{pr:[],st:[],tag:[],who:[]},view:"cards",sort:[],open:null,exp:null};
   document.addEventListener("click",e=>{if(!e.target.closest(".msel"))document.querySelectorAll("details.msel[open]").forEach(d=>d.open=false)});
   const arr=v=>Array.isArray(v)?v:v?[v]:[];
   try{const s=JSON.parse(localStorage.getItem("equipe_admin")||"{}");const f=s.f||{};
-    Object.assign(S,{collapsed:new Set(arr(s.collapsed)),person:s.person||null,tab:s.tab||"any",view:["table","board"].includes(s.view)?s.view:"cards",sort:Array.isArray(s.sort)?s.sort:[],
+    Object.assign(S,{today:s.today===true,collapsed:new Set(arr(s.collapsed)),person:s.person||null,tab:s.tab||"any",view:["table","board"].includes(s.view)?s.view:"cards",sort:Array.isArray(s.sort)?s.sort:[],
       f:{pr:arr(f.pr),st:arr(f.st),tag:arr(f.tag),who:arr(f.who)}})}catch(e){}
-  const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({collapsed:[...S.collapsed],person:S.person,tab:S.tab,f:S.f,view:S.view,sort:S.sort}))}catch(e){}};
+  const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({today:S.today,collapsed:[...S.collapsed],person:S.person,tab:S.tab,f:S.f,view:S.view,sort:S.sort}))}catch(e){}};
   async function load(){document.querySelectorAll(".itemdlg").forEach(x=>x.remove());document.body.style.overflow="";
     try{S.data=await call("admin_list")}catch(e){app.replaceChildren(h("p",{class:"empty err",text:"Could not load: "+e.message}));return}
+    readPlan(true);
     if(!S.person&&S.data.people[0])S.person=(S.data.people.find(x=>x.slug==="mine")||S.data.people[0]).slug;render()}
+  // Daily choices stay separate from the priorities and tags synced to Organizer.
+  const buckets=[{name:"Critical",limit:1},{name:"Important",limit:3},{name:"Minor",limit:5}];
+  const planKey="chlorum_135";
+  const localDay=(date=new Date())=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+  let picks=[],day=localDay(),backlogQuery="";
+  function storePlan(next){
+    try{localStorage.setItem(planKey,JSON.stringify(next));picks=next;return true}
+    catch{toast("Couldn’t save today’s plan. Check browser storage.");return false}
+  }
+  function readPlan(cleanup=false){
+    day=localDay();
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(planKey)||"[]")}
+    catch{toast("Couldn’t read today’s plan.");return}
+    if(!Array.isArray(saved))return;
+    const tasks=new Map(S.data.items.filter(i=>i.person_slug==="mine"&&i.status!=="dropped").map(i=>[i.id,i]));
+    const next=[];
+    for(const pick of saved){
+      const task=tasks.get(pick?.id);
+      const bucket=buckets.find(b=>b.name===pick?.bucket);
+      if(!task||!bucket||next.some(p=>p.id===task.id)||next.filter(p=>p.bucket===bucket.name).length>=bucket.limit)continue;
+      const entry={id:task.id,bucket:bucket.name,date:pick.date};
+      if(task.status==="done"){
+        const event=task.updates.findLast(u=>u.status==="done");
+        entry.finished=pick.finished||(event?localDay(new Date(event.created_at)):pick.date);
+        if(entry.finished!==day)continue;
+      }
+      next.push(entry);
+    }
+    picks=next;
+    if(cleanup&&JSON.stringify(saved)!==JSON.stringify(next))storePlan(next);
+  }
+  const pickFor=i=>picks.find(p=>p.id===i.id);
+  const inBucket=b=>picks.filter(p=>p.bucket===b.name);
+  function assignDay(i,name){
+    if(i.person_slug!=="mine"||["done","dropped"].includes(i.status))return;
+    readPlan();
+    const old=pickFor(i);
+    if(old?.bucket===name)return;
+    const bucket=buckets.find(b=>b.name===name);
+    if(bucket&&inBucket(bucket).length>=bucket.limit){
+      toast(name+" is full. Move a task out first.");render();return;
+    }
+    const next=picks.filter(p=>p.id!==i.id);
+    if(bucket)next.push({id:i.id,bucket:name,date:old?.date||day});
+    if(storePlan(next)&&!S.today)toast(bucket?"Today · "+name:"Removed from today");
+    $(".itemdlg .previewbar button")?.click();
+    render();
+  }
+  function daySelect(i){
+    const current=pickFor(i)?.bucket;
+    return h("select",{class:"daySelect","aria-label":"Plan today: "+i.vault_text,
+      onchange:e=>assignDay(i,e.target.value)},
+      h("option",{value:"",text:current?"Unplan":"Plan today"}),
+      buckets.map(b=>{
+        const full=current!==b.name&&inBucket(b).length>=b.limit;
+        return h("option",{value:b.name,selected:current===b.name,disabled:full,text:b.name+(full?" · full":"")});
+      }));
+  }
+  function planView(tasks){
+    const byId=new Map(tasks.map(i=>[i.id,i]));
+    const finished=picks.filter(p=>p.finished).length;
+    const backlog=tasks.filter(i=>!pickFor(i)&&!["done","dropped"].includes(i.status)).sort((a,b)=>(a.priority||9)-(b.priority||9));
+    let dragging=null;
+    function taskRow(i){
+      const pick=pickFor(i),done=i.status==="done";
+      const tick=h("input",{type:"checkbox",class:"donebox",checked:done,"aria-label":(done?"Reopen ":"Complete ")+i.vault_text,
+        onchange:async()=>{
+          tick.disabled=true;
+          try{
+            await call("set_status",{item_id:i.id,status:done?"open":"done"});
+            if(pick){
+              i.status=done?"open":"done";
+              storePlan(picks.map(p=>p.id===i.id?{...p,finished:done?undefined:localDay()}:p));
+            }
+            toast(done?"Reopened · also untick it in Obsidian before sync":"Done · syncs to Organizer in the morning");
+            await load();
+          }catch{tick.checked=done;tick.disabled=false;toast("Could not save")}
+        }});
+      return h("div",{class:"planTask"+(done?" completed":""),draggable:String(!done),
+        ondragstart:e=>{dragging=i;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",i.id)},
+        ondragend:()=>{dragging=null;document.querySelectorAll(".planDrop.over").forEach(n=>n.classList.remove("over"))}},
+        tick,h("div",{class:"planText"},
+          h("button",{class:"linkish",onclick:()=>openItem(i,null)},...itemText(i.vault_text)),
+          !done&&pick?.date<day?h("small",{class:"late",text:"Overdue · "+fmtDate(pick.date,"en")}):null),
+        done?null:daySelect(i));
+    }
+    function dropZone(name,...children){
+      return h("section",{class:"planDrop","aria-label":name||"Backlog",
+        ondragover:e=>{if(dragging){e.preventDefault();e.currentTarget.classList.add("over")}},
+        ondragleave:e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.classList.remove("over")},
+        ondrop:e=>{e.preventDefault();e.currentTarget.classList.remove("over");if(dragging)assignDay(dragging,name);dragging=null}},children);
+    }
+    const rows=h("div",{class:"backlogRows"});
+    const search=h("input",{type:"search",placeholder:"Search backlog","aria-label":"Search backlog",value:backlogQuery,oninput:draw});
+    function draw(){
+      backlogQuery=search.value;
+      const matches=backlog.filter(i=>[i.vault_text,...(i.tags||[])].join(" ").toLowerCase().includes(backlogQuery.trim().toLowerCase()));
+      rows.replaceChildren(...(matches.length?matches.map(taskRow):[h("p",{class:"sub",text:backlog.length?"No matching tasks.":"No more open tasks."})]));
+    }
+    draw();
+    return h("div",{class:"daily"},
+      h("div",{class:"planHead"},h("h3",{text:"Today · "+new Date().toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}),
+        h("span",{text:finished+" of "+picks.length+" done"})),
+      h("p",{class:"sub",text:"Drag tasks here or use Plan today. Unfinished tasks carry over as overdue."}),
+      h("div",{class:"buckets"},buckets.map(b=>{
+        const entries=inBucket(b);
+        return dropZone(b.name,h("div",{class:"planHead"},h("strong",{text:b.limit+" "+b.name}),h("span",{text:entries.length+" / "+b.limit})),
+          ...entries.map(p=>taskRow(byId.get(p.id))),
+          entries.length?null:h("div",{class:"dropHint",text:"Drop here"}));
+      })),
+      dropZone("",h("div",{class:"planHead"},h("h3",{text:"Backlog · "+backlog.length}),search),rows),
+      h("p",{class:"sub",text:"Completed tasks stay here until midnight and sync to Organizer each morning."}));
+  }
+  function refreshPlan(){
+    if(!S.data)return;
+    readPlan();
+    if(S.person==="mine"&&S.today)render();
+  }
+  window.addEventListener("storage",e=>{
+    if(e.key!==planKey||!S.data)return;
+    // A second tab may have completed a task. Refresh status before reconciling picks.
+    if(S.person==="mine"&&S.today&&!$(".itemdlg"))load();
+    else readPlan();
+  });
+  const checkDay=()=>{if(day!==localDay())refreshPlan()};
+  setInterval(checkDay,30000);
+  document.addEventListener("visibilitychange",checkDay);
   function directory(people,items){
     const nav=h("nav",{class:"people","aria-label":"Team"});
     const rows=h("div",{class:"roster"});
@@ -656,6 +820,7 @@ async function adminBoot(){
     const p=all?{slug:"all",name:"Everyone",lang:""}:(people.find(x=>x.slug===S.person)||people[0]);
     const pname=Object.fromEntries(people.map(x=>[x.slug,x.name]));
     const scope=items.filter(i=>all?pname[i.person_slug]:i.person_slug===p.slug);
+    const planning=p.slug==="mine"&&S.today;
     const F=S.f;
     const mine=scope.filter(i=>(!F.pr.length||F.pr.includes(i.priority?String(i.priority):"none"))
       &&(!F.st.length||F.st.includes(i.status)||(F.st.includes("unread")&&i.jf_unread))
@@ -715,13 +880,16 @@ async function adminBoot(){
           h("div",{class:"phead"},
             h("div",{},h("h2",{text:p.slug==="mine"?"My to-dos":p.name}),
               all?h("p",{class:"sub",text:`${list.length} item${list.length===1?"":"s"} across the team`}):
-              p.slug==="mine"?h("p",{class:"sub",text:"Completed tasks sync to Organizer each morning."}):
+              p.slug==="mine"?h("p",{class:"sub",text:planning?"1–3–5 daily plan · Saved in this browser":"Completed tasks sync to Organizer each morning."}):
               h("p",{class:"sub",text:`${p.role?p.role+" · ":""}${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
             h("div",{class:"actions"},
+              p.slug==="mine"?h("button",{class:"todayToggle"+(planning?" active":""),onclick:()=>{
+                S.today=!S.today;readPlan();save();render();
+              }},icon(planning?"cards":"inbox"),planning?"All tasks":"Today · 1–3–5"):null,
               (all||p.slug==="mine")?null:h("button",{onclick:()=>preview(p,items),text:"Preview"}),
               (all||p.slug==="mine")?null:h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy link"}),
               h("button",{class:"primary",onclick:()=>addDialog(all?"mine":p.slug),text:"+ Add item"}))),
-          h("div",{class:"toolbar"},
+          ...(planning?[planView(scope)]:[h("div",{class:"toolbar"},
             board?h("span",{}):h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()}},labels[k],h("span",{class:"n",text:String(matches.filter(tabs[k]).length)})))),
             viewSeg),
           filters,
@@ -730,8 +898,8 @@ async function adminBoot(){
             const row=foldCard(adminCard(i,all?pname[i.person_slug]:null),i,S.exp===i.id);
             row.ontoggle=()=>{if(row.isConnected)S.exp=row.open?i.id:S.exp===i.id?null:S.exp};
             return row;
-          }))));
-    Seen.mark(list);
+          })]))));
+    if(!planning)Seen.mark(list);
     const roster=$(".roster");
     roster.scrollTop=S.scroll||0;
     roster.onscroll=()=>{S.scroll=roster.scrollTop};
@@ -998,6 +1166,8 @@ async function adminBoot(){
         i.last_update_at?h("span",{text:"updated "+fmtDT(i.last_update_at,"en")}):null,
         i.title_local&&i.shared?h("span",{text:"translated"}):null),
       metaEdit,
+      own&&S.person==="mine"&&!S.today&&!["done","dropped"].includes(i.status)?
+        h("label",{class:"row"},"Today · 1–3–5",daySelect(i)):null,
       linkBox(i,own),
       own?null:i.shared?h("p",{class:"theysee"},h("b",{text:"They see"}),i.title_local||i.title):h("details",{},h("summary",{text:"Edit what they will see (optional)"}),titleTa),
       own?null:h("label",{class:"switch"},shareBox,i.shared?"Shared with "+(S.data.people.find(x=>x.slug===i.person_slug)?.name||""):"Share"),
