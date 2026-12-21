@@ -350,7 +350,10 @@ button.theme{width:35px;padding:0;flex:none;border-radius:50%;color:var(--ink);b
 [data-theme=dark] select option{background:var(--surface);color:var(--ink)}
 @media(min-width:761px){
   .people{overflow:visible;gap:12px}
-  .nameSearch{position:relative}
+  .directoryTools{display:flex;gap:7px}
+  .nameSearch{position:relative;flex:1;min-width:0}
+  .toggleTeams{width:36px;padding:0;color:var(--muted)}
+  .toggleTeams[aria-expanded=false] svg{transform:rotate(-90deg)}
   .nameSearch svg{position:absolute;left:11px;top:10px;color:var(--muted)}
   .nameSearch input[type=search]{width:100%;padding-left:35px}
   .roster{overflow:auto;overscroll-behavior:contain;display:grid;gap:3px;padding:2px}
@@ -563,6 +566,7 @@ function itemText(t){const [l,rest]=splitList(t);return [l?h("span",{class:"lbl 
 const ICON={
   moon:'<path d="M14 10A6.4 6.4 0 0 1 6 2a6.4 6.4 0 1 0 8 8Z"/>',
   sun:'<circle cx="8" cy="8" r="3"/><path d="M8 1v1M8 14v1M1 8h1M14 8h1M3 3l.7.7M12.3 12.3l.7.7M3 13l.7-.7M12.3 3.7l.7-.7"/>',
+  teams:'<path d="m4 3 4 4 4-4m-8 6 4 4 4-4"/>',
   chevron:'<path d="m4 6 4 4 4-4"/>',
   search:'<circle cx="6.7" cy="6.7" r="5"/><path d="m10.5 10.5 4 4"/>',
   globe:'<circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="3" ry="6.5"/><path d="M2 8h12"/>',
@@ -594,9 +598,24 @@ async function adminBoot(){
     const search=h("input",{type:"search",placeholder:"Search names","aria-label":"Search names",value:S.nameQuery,
       oninput:()=>{S.nameQuery=search.value;draw();rows.scrollTop=0}});
     const normalized=s=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();
+    const managers=people.map(p=>p.slug).filter(slug=>people.some(p=>MANAGER[p.slug]===slug));
+    const anyExpanded=()=>managers.some(slug=>!S.collapsed.has(slug));
+    const toggleTeams=h("button",{class:"toggleTeams",hidden:!managers.length,onclick:()=>{
+      const collapse=anyExpanded();
+      for(const slug of managers){
+        if(collapse)S.collapsed.add(slug);else S.collapsed.delete(slug);
+      }
+      save();draw();
+    }},icon("teams"));
     const choose=slug=>{S.person=slug;save();render()};
     function draw(){
       const q=normalized(search.value);
+      const expanded=anyExpanded();
+      const label=expanded?"Collapse all teams":"Expand all teams";
+      toggleTeams.disabled=!!q;
+      toggleTeams.title=q?"Clear name search to toggle teams":label;
+      toggleTeams.setAttribute("aria-label",label);
+      toggleTeams.setAttribute("aria-expanded",String(expanded));
       rows.replaceChildren();
       for(const x of navOrder(people)){
         const everyone=x==="all";
@@ -614,7 +633,7 @@ async function adminBoot(){
           h("span",{class:"counts"},n?h("span",{class:"pill new",text:n+" new"}):null,
             x.unread_count?h("span",{class:"pill new",title:"Unread updates",text:String(x.unread_count)}):null));
         const row=h("div",{class:"personRow"+(manager&&!q?" child":"")},button);
-        if(!q&&people.some(p=>MANAGER[p.slug]===slug)){
+        if(!q&&managers.includes(slug)){
           const expanded=!S.collapsed.has(slug);
           const label=(expanded?"Collapse ":"Expand ")+name+"’s team";
           const toggleIndex=rows.querySelectorAll(".disclose").length;
@@ -627,7 +646,7 @@ async function adminBoot(){
       }
       if(!rows.childElementCount)rows.append(h("p",{class:"sub",role:"status"},"No matching names"));
     }
-    nav.append(h("div",{class:"nameSearch"},icon("search"),search),rows);
+    nav.append(h("div",{class:"directoryTools"},h("div",{class:"nameSearch"},icon("search"),search),toggleTeams),rows);
     draw();
     return nav;
   }
