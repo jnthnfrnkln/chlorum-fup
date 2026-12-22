@@ -401,11 +401,34 @@ button.theme{width:35px;padding:0;flex:none;border-radius:50%;color:var(--ink);b
   .buckets{grid-template-columns:1fr;gap:8px}
   .dropHint{height:36px}
 }
+.phonePlan{display:none}
+.planCheck{display:contents}
 @media(max-width:760px){
   .phead .actions:has(.todayToggle) button.primary{grid-column:auto;order:0}
+  .phead .actions button,.picker,.itemdlg .previewbar button,.addform select,.addform input[type=text],.addform button.primary,
+  .metaedit select,.metaedit input,.seg button,.filters input[type=search],.msel>summary{min-height:44px}
+  .itemdlg .previewbox .wrap{padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
+  .addform button.primary{width:100%}
+  .addform .chips button{min-height:38px;font-size:14px!important}
+  .addform .row:has(select){flex-direction:column;align-items:stretch}
+  .addform summary{cursor:pointer;line-height:44px;color:var(--accent);font-weight:550}
+  .addform details>.row,.addform details>label.f{margin-top:12px}
+  .addform details .chips{margin-top:8px}
+  .phonePlan{display:block}
+  .desktopPlan{display:none}
+  .daily>.phonePlan{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;color:var(--muted)}
+  .phonePlan button{height:44px;font-size:14px!important;color:var(--accent);padding:0 8px}
+  .buckets{margin:6px 0 16px}
+  .buckets .planDrop{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:6px 8px;column-gap:12px}
+  .buckets .planHead{min-height:44px}
+  .buckets .planTask{grid-column:1/-1;margin:4px 0}
+  .buckets .dropHint{grid-area:1/2;height:44px;margin:0;background:var(--accent-soft);color:var(--accent);border:0;font-size:14px!important}
+  .daily>.planDrop .planHead{flex-wrap:wrap}
+  .daily input[type=search]{flex:1;min-width:165px;height:44px}
   .planTask{grid-template-columns:auto minmax(0,1fr);gap:6px 10px}
-  .daySelect{grid-column:2;justify-self:start;max-width:100%;height:38px}
-  .planText button.linkish{font-size:14px!important}
+  .planCheck{display:grid;place-items:center;width:44px;height:44px;margin:-6px -10px -6px -11px;cursor:pointer}
+  .daySelect{grid-column:2;justify-self:start;max-width:100%;height:44px}
+  .planText button.linkish{font-size:16px!important;min-height:32px}
 }
 </style>
 </head>
@@ -715,7 +738,7 @@ async function adminBoot(){
       return h("div",{class:"planTask"+(done?" completed":""),draggable:String(!done),
         ondragstart:e=>{dragging=i;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",i.id)},
         ondragend:()=>{dragging=null;document.querySelectorAll(".planDrop.over").forEach(n=>n.classList.remove("over"))}},
-        tick,h("div",{class:"planText"},
+        h("label",{class:"planCheck"},tick),h("div",{class:"planText"},
           h("button",{class:"linkish",onclick:()=>openItem(i,null)},...itemText(i.vault_text)),
           !done&&pick?.date<day?h("small",{class:"late",text:"Overdue · "+fmtDate(pick.date,"en")}):null),
         done?null:daySelect(i));
@@ -737,13 +760,16 @@ async function adminBoot(){
     return h("div",{class:"daily"},
       h("div",{class:"planHead"},h("h3",{text:"Today · "+new Date().toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}),
         h("span",{text:finished+" of "+picks.length+" done"})),
-      h("p",{class:"sub",text:"Drag tasks here or use Plan today. Unfinished tasks carry over as overdue."}),
+      h("p",{class:"sub desktopPlan",text:"Drag tasks here or use Plan today. Unfinished tasks carry over as overdue."}),
+      h("div",{class:"phonePlan"},"Use the menu under a task to move it.",
+        h("button",{type:"button",text:"Backlog ↓",onclick:()=>{search.focus();search.scrollIntoView({block:"center"})}})),
       h("div",{class:"buckets"},buckets.map(b=>{
         const entries=inBucket(b);
         return dropZone(b.name,h("div",{class:"planHead"},h("strong",{text:b.limit+" "+b.name}),h("span",{text:entries.length+" / "+b.limit})),
           ...entries.map(p=>taskRow(byId.get(p.id))),
-          entries.length<b.limit?h("button",{type:"button",class:"dropHint",text:"Click to add or drop here",
-            "aria-label":"Click to add or drop here · "+b.name,onclick:()=>addDialog("mine",b.name)}):null);
+          entries.length<b.limit?h("button",{type:"button",class:"dropHint","aria-label":"Add to "+b.name,onclick:()=>addDialog("mine",b.name)},
+            h("span",{class:"desktopPlan",text:"Click to add or drop here"}),
+            h("span",{class:"phonePlan",text:"+ Add"})):null);
       })),
       dropZone("",h("div",{class:"planHead"},h("h3",{text:"Backlog · "+backlog.length}),search),rows),
       h("p",{class:"sub",text:"Completed tasks stay here until midnight and sync to Organizer each morning."}));
@@ -1078,6 +1104,11 @@ async function adminBoot(){
       const sync=()=>{const me=who.value==="mine";listRow.hidden=!me;shareRow.hidden=me;picker.draw()};
       who.addEventListener("change",sync);list.addEventListener("change",sync);sync();
       const btn=h("button",{class:"primary",type:"submit",text:"Add item"});
+      const options=[
+        h("div",{class:"row"},h("label",{class:"f",style:"flex:1"},"Priority",pr),h("label",{class:"f",style:"flex:1"},"Status",st)),
+        h("label",{class:"f"},h("span",{},"Tags ",h("span",{class:"hint",text:"one to three topics"})),tg),picker.box
+      ];
+      const compact=matchMedia("(max-width:760px)").matches;
       return h("form",{class:"addform",onsubmit:async ev=>{ev.preventDefault();const t=text.value.trim();if(!t){text.focus();return}
           btn.disabled=true;
           try{const r=await call("add_item",{slug:who.value,target:list.value,text:t,priority:pr.value||null,status:st.value,tags:tg.value.split(/[,\s]+/).filter(Boolean)});
@@ -1088,11 +1119,11 @@ async function adminBoot(){
           catch(e){btn.disabled=false;toast("Could not add: "+e.message)}}},
         bucket?null:h("label",{class:"f"},"Whose list",who),listRow,
         h("label",{class:"f"},"Item",text),
-        h("div",{class:"row"},h("label",{class:"f",style:"flex:1"},"Priority",pr),h("label",{class:"f",style:"flex:1"},"Status",st)),
-        h("label",{class:"f"},h("span",{},"Tags ",h("span",{class:"hint",text:"one to three topics"})),tg),picker.box,
+        compact?h("details",{},h("summary",{text:"Priority, status & tags"}),options):options,
         shareRow,
+        compact?btn:null,
         h("p",{class:"sub",text:"The vault stays the master copy: the 06:41 sync adds this line to the right note, with its #priority and #tags, unless the same action is already there."}),
-        h("div",{class:"row"},btn));
+        compact?null:h("div",{class:"row"},btn));
     });
   }
   // Hand one of my items to a teammate: they get a linked copy; status stays in step on both.
