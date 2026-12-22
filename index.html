@@ -382,7 +382,9 @@ button.theme{width:35px;padding:0;flex:none;border-radius:50%;color:var(--ink);b
 .buckets section:nth-child(2) strong:before{background:var(--gold)}
 .buckets section:last-child strong:before{background:var(--accent)}
 .planDrop.over{outline:2px dashed var(--accent);outline-offset:2px}
-.dropHint{display:grid;place-items:center;border-radius:8px;border:1px dashed var(--line2);height:78px;margin-top:9px}
+.dropHint{width:100%;background:transparent;border-radius:8px;border:1px dashed var(--line2);height:78px;margin-top:9px}
+.planTask+.dropHint{height:36px}
+.dropHint:hover,.dropHint:focus-visible{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .planTask{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:12px;background:var(--surface)}
 .planTask[draggable=true]{cursor:grab}
 .planText{overflow-wrap:anywhere;font-weight:500}
@@ -662,18 +664,21 @@ async function adminBoot(){
   }
   const pickFor=i=>picks.find(p=>p.id===i.id);
   const inBucket=b=>picks.filter(p=>p.bucket===b.name);
-  function assignDay(i,name){
-    if(i.person_slug!=="mine"||["done","dropped"].includes(i.status))return;
+  function saveDay(id,name){
     readPlan();
-    const old=pickFor(i);
+    const old=picks.find(p=>p.id===id);
     if(old?.bucket===name)return;
     const bucket=buckets.find(b=>b.name===name);
     if(bucket&&inBucket(bucket).length>=bucket.limit){
-      toast(name+" is full. Move a task out first.");render();return;
+      toast(name+" is full. Move a task out first.");return;
     }
-    const next=picks.filter(p=>p.id!==i.id);
-    if(bucket)next.push({id:i.id,bucket:name,date:old?.date||day});
+    const next=picks.filter(p=>p.id!==id);
+    if(bucket)next.push({id,bucket:name,date:old?.date||day});
     if(storePlan(next)&&!S.today)toast(bucket?"Today · "+name:"Removed from today");
+  }
+  function assignDay(i,name){
+    if(i.person_slug!=="mine"||["done","dropped"].includes(i.status))return;
+    saveDay(i.id,name);
     $(".itemdlg .previewbar button")?.click();
     render();
   }
@@ -737,7 +742,8 @@ async function adminBoot(){
         const entries=inBucket(b);
         return dropZone(b.name,h("div",{class:"planHead"},h("strong",{text:b.limit+" "+b.name}),h("span",{text:entries.length+" / "+b.limit})),
           ...entries.map(p=>taskRow(byId.get(p.id))),
-          entries.length?null:h("div",{class:"dropHint",text:"Drop here"}));
+          entries.length<b.limit?h("button",{type:"button",class:"dropHint",text:"Click to add or drop here",
+            "aria-label":"Click to add or drop here · "+b.name,onclick:()=>addDialog("mine",b.name)}):null);
       })),
       dropZone("",h("div",{class:"planHead"},h("h3",{text:"Backlog · "+backlog.length}),search),rows),
       h("p",{class:"sub",text:"Completed tasks stay here until midnight and sync to Organizer each morning."}));
@@ -1056,9 +1062,9 @@ async function adminBoot(){
     inp.addEventListener("input",draw);draw();return {box,draw};
   }
   // New item typed here: saved now, written into the right vault note at the next morning sync.
-  function addDialog(slug0){
+  function addDialog(slug0,bucket){
     const ppl=navOrder(S.data.people).filter(x=>typeof x==="object");
-    dialog("Add an item",close=>{
+    dialog(bucket?"Add to today · "+bucket:"Add an item",close=>{
       const who=h("select",{"aria-label":"Whose list"},ppl.map(x=>h("option",{value:x.slug,text:x.slug==="mine"?"Me (my to-dos)":x.name,selected:x.slug===slug0})));
       const list=h("select",{"aria-label":"Which list"},LISTS.map(([v,t])=>h("option",{value:v,text:t})));
       const text=h("textarea",{"aria-label":"Item",placeholder:"What needs to happen, with the counterparty and any date"});
@@ -1076,9 +1082,11 @@ async function adminBoot(){
           btn.disabled=true;
           try{const r=await call("add_item",{slug:who.value,target:list.value,text:t,priority:pr.value||null,status:st.value,tags:tg.value.split(/[,\s]+/).filter(Boolean)});
             if(who.value!=="mine"&&share.checked)await call("share",{item_id:r.item.id,shared:true,title:t});
-            close();toast("Added · written into the vault at the next morning sync");S.person=who.value;save();await load()}
+            close();toast("Added · written into the vault at the next morning sync");
+            if(bucket)saveDay(r.item.id,bucket);
+            S.person=who.value;save();await load()}
           catch(e){btn.disabled=false;toast("Could not add: "+e.message)}}},
-        h("label",{class:"f"},"Whose list",who),listRow,
+        bucket?null:h("label",{class:"f"},"Whose list",who),listRow,
         h("label",{class:"f"},"Item",text),
         h("div",{class:"row"},h("label",{class:"f",style:"flex:1"},"Priority",pr),h("label",{class:"f",style:"flex:1"},"Status",st)),
         h("label",{class:"f"},h("span",{},"Tags ",h("span",{class:"hint",text:"one to three topics"})),tg),picker.box,
