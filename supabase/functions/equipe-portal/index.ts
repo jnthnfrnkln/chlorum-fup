@@ -105,6 +105,23 @@ Deno.serve(async (req) => {
     }
 
     // ---------- JF (admin) ----------
+    if (action === "plan_check") {
+      const [row] = await sql`
+        select equipe.daily_plan() as plan, max(updated_at) as latest, count(*)::int as total
+        from equipe.items where person_slug='mine' and status <> 'gone_from_vault'`;
+      return json(row);
+    }
+    if (action === "plan_task" || action === "import_plan") {
+      const importing = action === "import_plan";
+      const changes = importing ? body.picks : [{ id: body.item_id, bucket: body.bucket }];
+      if (!Array.isArray(changes) || changes.length > 9 || changes.some(p =>
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(p?.id) ||
+        !(["Critical", "Important", "Minor"].includes(p.bucket) || (!importing && p.bucket === "")) ||
+        (importing && !/^\d{4}-\d{2}-\d{2}$/.test(p.date))
+      )) return json({ error: "bad_plan" }, 400);
+      const [row] = await sql`select equipe.daily_plan(${JSON.stringify(changes)}::jsonb, ${importing}) as plan`;
+      return json(row.plan);
+    }
     if (action === "admin_list") {
       const people = await sql`
         select p.slug, p.name, p.role, p.lang, p.email, p.last_seen_at,
@@ -115,11 +132,12 @@ Deno.serve(async (req) => {
         where not p.is_admin group by p.slug order by p.name`;
       const items = await itemsWithUpdates(sql`
         select id, person_slug, vault_text, source_link, title, title_local, shared, shared_at, status, due,
-               last_update_at, jf_unread, created_at, priority, tags, meta_pending,
+               last_update_at, jf_unread, created_at, updated_at, priority, tags, meta_pending,
                (vault_key like 'new:%') as pending_add, linked_id
         from equipe.items where status not in ('gone_from_vault')
         order by jf_unread desc, shared desc, coalesce(last_update_at, created_at) desc`, true);
-      return json({ people, items });
+      const [row] = await sql`select equipe.daily_plan() as plan`;
+      return json({ people, items, plan: row.plan });
     }
     if (action === "share") {
       const shared = !!body.shared;

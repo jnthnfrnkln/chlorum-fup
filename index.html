@@ -649,61 +649,66 @@ async function adminBoot(){
     Object.assign(S,{today:s.today===true,collapsed:new Set(arr(s.collapsed)),person:s.person||null,tab:s.tab||"any",view:["table","board"].includes(s.view)?s.view:"cards",sort:Array.isArray(s.sort)?s.sort:[],
       f:{pr:arr(f.pr),st:arr(f.st),tag:arr(f.tag),who:arr(f.who)}})}catch(e){}
   const save=()=>{try{localStorage.setItem("equipe_admin",JSON.stringify({today:S.today,collapsed:[...S.collapsed],person:S.person,tab:S.tab,f:S.f,view:S.view,sort:S.sort}))}catch(e){}};
-  async function load(){document.querySelectorAll(".itemdlg").forEach(x=>x.remove());document.body.style.overflow="";
-    try{S.data=await call("admin_list")}catch(e){app.replaceChildren(h("p",{class:"empty err",text:"Could not load: "+e.message}));return}
-    readPlan(true);
-    if(!S.person&&S.data.people[0])S.person=(S.data.people.find(x=>x.slug==="mine")||S.data.people[0]).slug;render()}
-  // Daily choices stay separate from the priorities and tags synced to Organizer.
   const buckets=[{name:"Critical",limit:1},{name:"Important",limit:3},{name:"Minor",limit:5}];
-  const planKey="chlorum_135";
-  const localDay=(date=new Date())=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
-  let picks=[],day=localDay(),backlogQuery="";
-  function storePlan(next){
-    try{localStorage.setItem(planKey,JSON.stringify(next));picks=next;return true}
-    catch{toast("Couldn’t save today’s plan. Check browser storage.");return false}
-  }
-  function readPlan(cleanup=false){
-    day=localDay();
-    let saved;
-    try{saved=JSON.parse(localStorage.getItem(planKey)||"[]")}
-    catch{toast("Couldn’t read today’s plan.");return}
-    if(!Array.isArray(saved))return;
-    const tasks=new Map(S.data.items.filter(i=>i.person_slug==="mine"&&i.status!=="dropped").map(i=>[i.id,i]));
-    const next=[];
-    for(const pick of saved){
-      const task=tasks.get(pick?.id);
-      const bucket=buckets.find(b=>b.name===pick?.bucket);
-      if(!task||!bucket||next.some(p=>p.id===task.id)||next.filter(p=>p.bucket===bucket.name).length>=bucket.limit)continue;
-      const entry={id:task.id,bucket:bucket.name,date:pick.date};
-      if(task.status==="done"){
-        const event=task.updates.findLast(u=>u.status==="done");
-        entry.finished=pick.finished||(event?localDay(new Date(event.created_at)):pick.date);
-        if(entry.finished!==day)continue;
-      }
-      next.push(entry);
-    }
-    picks=next;
-    if(cleanup&&JSON.stringify(saved)!==JSON.stringify(next))storePlan(next);
-  }
+  let picks=[],day,backlogQuery="",generation=0,saving=false,refreshing=false;
   const pickFor=i=>picks.find(p=>p.id===i.id);
   const inBucket=b=>picks.filter(p=>p.bucket===b.name);
-  function saveDay(id,name){
-    readPlan();
-    const old=picks.find(p=>p.id===id);
-    if(old?.bucket===name)return;
-    const bucket=buckets.find(b=>b.name===name);
-    if(bucket&&inBucket(bucket).length>=bucket.limit){
-      toast(name+" is full. Move a task out first.");return;
-    }
-    const next=picks.filter(p=>p.id!==id);
-    if(bucket)next.push({id,bucket:name,date:old?.date||day});
-    if(storePlan(next)&&!S.today)toast(bucket?"Today · "+name:"Removed from today");
+  async function importBrowserPlan(data){
+    // Only retire the legacy copy after server acknowledgement. Never upload a cached server snapshot.
+    const key="chlorum_135";
+    let raw;
+    try{raw=localStorage.getItem(key)}catch{return}
+    if(!raw||!data.plan)return;
+    try{
+      const saved=JSON.parse(raw);
+      const plan=await call("import_plan",{picks:saved});
+      data.plan=plan;
+      if(localStorage.getItem(key)===raw){
+        localStorage.setItem(key+"_backup",raw);
+        localStorage.removeItem(key);
+      }
+      if(plan.skipped)toast("Plan merged. Tasks that didn’t fit stay in the backlog.");
+    }catch{toast("Couldn’t import this browser’s plan. Refresh to retry.")}
   }
-  function assignDay(i,name){
-    if(i.person_slug!=="mine"||["done","dropped"].includes(i.status))return;
-    saveDay(i.id,name);
-    $(".itemdlg .previewbar button")?.click();
+  const canRefresh=()=>S.data&&S.person==="mine"&&S.today&&!document.hidden&&!saving&&!$(".itemdlg")&&
+    !document.activeElement?.matches("input,select,textarea")&&!$(".planDrop.over");
+  async function load(background=false){
+    if(!background){document.querySelectorAll(".itemdlg").forEach(x=>x.remove());document.body.style.overflow=""}
+    const request=++generation;
+    try{
+      const data=await call("admin_list");
+      if(request!==generation)return;
+      if(!data.plan)throw Error("Plan sync is unavailable");
+      if(!S.data)await importBrowserPlan(data);
+      if(request!==generation)return;
+      if(background&&!canRefresh())return;
+      S.data=data;
+      day=data.plan.day;
+      const mine=new Map(data.items.filter(i=>i.person_slug==="mine"&&i.status!=="dropped").map(i=>[i.id,i]));
+      picks=data.plan.picks.filter(p=>mine.has(p.id)).map(p=>({...p,finished:mine.get(p.id).status==="done"}));
+      if(!S.person&&data.people[0])S.person=(data.people.find(x=>x.slug==="mine")||data.people[0]).slug;
+    }catch(e){
+      if(request!==generation)return;
+      if(S.data)toast("Couldn’t sync. Refresh to retry.");
+      else app.replaceChildren(h("p",{class:"empty err",text:"Could not load: "+e.message}));
+      return;
+    }
     render();
+  }
+  async function saveDay(id,name){
+    ++generation;
+    saving=true;
+    try{
+      const plan=await call("plan_task",{item_id:id,bucket:name});
+      if(plan.skipped)toast("Plan changed or section full. Check today’s plan.");
+      else if(!S.today)toast(name?"Today · "+name:"Removed from today");
+    }catch{toast("Couldn’t confirm the plan change. Check the backlog.")}
+    finally{saving=false}
+  }
+  async function assignDay(i,name){
+    if(saving||i.person_slug!=="mine"||["done","dropped"].includes(i.status))return;
+    await saveDay(i.id,name);
+    await load();
   }
   function daySelect(i){
     const current=pickFor(i)?.bucket;
@@ -727,10 +732,7 @@ async function adminBoot(){
           tick.disabled=true;
           try{
             await call("set_status",{item_id:i.id,status:done?"open":"done"});
-            if(pick){
-              i.status=done?"open":"done";
-              storePlan(picks.map(p=>p.id===i.id?{...p,finished:done?undefined:localDay()}:p));
-            }
+            // The shared plan derives completion from the saved task status.
             toast(done?"Reopened · also untick it in Obsidian before sync":"Done · syncs to Organizer in the morning");
             await load();
           }catch{tick.checked=done;tick.disabled=false;toast("Could not save")}
@@ -758,7 +760,7 @@ async function adminBoot(){
     }
     draw();
     return h("div",{class:"daily"},
-      h("div",{class:"planHead"},h("h3",{text:"Today · "+new Date().toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}),
+      h("div",{class:"planHead"},h("h3",{text:"Today · "+new Date(day+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}),
         h("span",{text:finished+" of "+picks.length+" done"})),
       h("p",{class:"sub desktopPlan",text:"Drag tasks here or use Plan today. Unfinished tasks carry over as overdue."}),
       h("div",{class:"phonePlan"},"Use the menu under a task to move it.",
@@ -774,20 +776,23 @@ async function adminBoot(){
       dropZone("",h("div",{class:"planHead"},h("h3",{text:"Backlog · "+backlog.length}),search),rows),
       h("p",{class:"sub",text:"Completed tasks stay here until midnight and sync to Organizer each morning."}));
   }
-  function refreshPlan(){
-    if(!S.data)return;
-    readPlan();
-    if(S.person==="mine"&&S.today)render();
+  async function refreshPlan(){
+    if(refreshing||!canRefresh())return;
+    refreshing=true;
+    const request=generation;
+    try{
+      const check=await call("plan_check");
+      if(request!==generation||!canRefresh())return;
+      const mine=S.data.items.filter(i=>i.person_slug==="mine");
+      const latest=mine.reduce((last,i)=>i.updated_at>last?i.updated_at:last,"");
+      if(check.total!==mine.length||(check.latest||"")!==latest||JSON.stringify(check.plan)!==JSON.stringify(S.data.plan))
+        await load(true);
+    }catch{toast("Couldn’t sync. Refresh to retry.")}
+    finally{refreshing=false}
   }
-  window.addEventListener("storage",e=>{
-    if(e.key!==planKey||!S.data)return;
-    // A second tab may have completed a task. Refresh status before reconciling picks.
-    if(S.person==="mine"&&S.today&&!$(".itemdlg"))load();
-    else readPlan();
-  });
-  const checkDay=()=>{if(day!==localDay())refreshPlan()};
-  setInterval(checkDay,30000);
-  document.addEventListener("visibilitychange",checkDay);
+  setInterval(refreshPlan,30000);
+  document.addEventListener("visibilitychange",refreshPlan);
+  window.addEventListener("focus",refreshPlan);
   function directory(people,items){
     const nav=h("nav",{class:"people","aria-label":"Team"});
     const rows=h("div",{class:"roster"});
@@ -901,7 +906,7 @@ async function adminBoot(){
         h("button",{class:"ghost",title:"Show unread updates across the team",onclick:()=>{
           S.person="all";S.tab="updates";S.view="cards";S.q="";S.f={pr:[],st:["unread"],tag:[],who:[]};S.scroll=0;save();render();
         }},icon("msg"),totalUnread+" unread"),
-        h("button",{onclick:load,title:"Refresh"},icon("refresh"),"Refresh")),
+        h("button",{onclick:()=>load(),title:"Refresh"},icon("refresh"),"Refresh")),
       h("div",{class:"grid"},
         h("select",{class:"picker","aria-label":"Choose a list",onchange:e=>{S.person=e.target.value;save();render()}},
           navOrder(people).map(x=>x==="all"?
@@ -912,11 +917,11 @@ async function adminBoot(){
           h("div",{class:"phead"},
             h("div",{},h("h2",{text:p.slug==="mine"?"My to-dos":p.name}),
               all?h("p",{class:"sub",text:`${list.length} item${list.length===1?"":"s"} across the team`}):
-              p.slug==="mine"?h("p",{class:"sub",text:planning?"1–3–5 daily plan · Saved in this browser":"Completed tasks sync to Organizer each morning."}):
+              p.slug==="mine"?h("p",{class:"sub",text:planning?"1–3–5 daily plan · Synced across devices":"Completed tasks sync to Organizer each morning."}):
               h("p",{class:"sub",text:`${p.role?p.role+" · ":""}${langName(p.lang)} · last visit ${p.last_seen_at?fmtDT(p.last_seen_at,"en"):"never"}`})),
             h("div",{class:"actions"},
               p.slug==="mine"?h("button",{class:"todayToggle"+(planning?" active":""),onclick:()=>{
-                S.today=!S.today;readPlan();save();render();
+                S.today=!S.today;save();render();if(S.today)refreshPlan();
               }},icon(planning?"cards":"inbox"),planning?"All tasks":"Today · 1–3–5"):null,
               (all||p.slug==="mine")?null:h("button",{onclick:()=>preview(p,items),text:"Preview"}),
               (all||p.slug==="mine")?null:h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy link"}),
@@ -1114,7 +1119,7 @@ async function adminBoot(){
           try{const r=await call("add_item",{slug:who.value,target:list.value,text:t,priority:pr.value||null,status:st.value,tags:tg.value.split(/[,\s]+/).filter(Boolean)});
             if(who.value!=="mine"&&share.checked)await call("share",{item_id:r.item.id,shared:true,title:t});
             close();toast("Added · written into the vault at the next morning sync");
-            if(bucket)saveDay(r.item.id,bucket);
+            if(bucket)await saveDay(r.item.id,bucket);
             S.person=who.value;save();await load()}
           catch(e){btn.disabled=false;toast("Could not add: "+e.message)}}},
         bucket?null:h("label",{class:"f"},"Whose list",who),listRow,
