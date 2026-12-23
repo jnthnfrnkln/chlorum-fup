@@ -6,6 +6,14 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Chlorum</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="./app-icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Chlorum">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f6f5f1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
@@ -15,6 +23,7 @@ let preferredTheme;
 try{preferredTheme=localStorage.getItem("chlorum_theme")}catch{}
 function applyTheme(){
   document.documentElement.dataset.theme=preferredTheme||(systemTheme.matches?"dark":"light");
+  document.querySelector('meta[name="theme-color"]').content=document.documentElement.dataset.theme==="dark"?"#131416":"#f6f5f1";
   document.querySelectorAll(".theme").forEach(btn=>updateThemeButton(btn));
 }
 applyTheme();
@@ -42,6 +51,10 @@ systemTheme.addEventListener("change",applyTheme);
 }
 *{box-sizing:border-box}
 html,body{margin:0}
+@media(display-mode:standalone){
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  body .preview{inset:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+}
 body{background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-feature-settings:"cv11";-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 ::selection{background:var(--accent-soft);color:var(--ink)}
 *{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
@@ -466,6 +479,12 @@ const toast=(m)=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clea
 const fmtDate=(d,lang)=>d?new Date(/^\d{4}-\d{2}-\d{2}$/.test(d)?d+"T00:00:00":d).toLocaleDateString(lang==="en"?"en-GB":lang==="es"?"es-UY":"pt-BR",{day:"2-digit",month:"short"}):"";
 const fmtDT=(d,lang)=>d?new Date(d).toLocaleString(lang==="en"?"en-GB":lang==="es"?"es-UY":"pt-BR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"";
 
+const standalone=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
+const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const appPath=new URL("./",location.href).pathname;
+function installCookie(value){
+  document.cookie="chlorum_install="+value+"; Path="+appPath+"; Max-Age="+(value?900:0)+"; Secure; SameSite=Strict";
+}
 let token = null;
 try{const m=location.hash.match(/k=([0-9a-f]{48})/);if(m){token=m[1];localStorage.setItem("equipe_k",token);history.replaceState(null,"",location.pathname)}else token=localStorage.getItem("equipe_k")}catch(e){const m=location.hash.match(/k=([0-9a-f]{48})/);token=m&&m[1]}
 
@@ -510,7 +529,7 @@ function landing(why,lang=navigator.language.slice(0,2)){
     e.preventDefault();
     let url;
     try{url=new URL(input.value.trim(),location.href)}catch{}
-    if(url?.origin!==location.origin||url.pathname!==location.pathname||!/^#k=[0-9a-f]{48}$/.test(url.hash)){
+    if(url?.origin!==location.origin||![appPath,appPath+"index.html"].includes(url.pathname)||!/^#k=[0-9a-f]{48}$/.test(url.hash)){
       problem.textContent=bad;input.focus();return;
     }
     history.replaceState(null,"",location.pathname+url.hash);
@@ -520,7 +539,10 @@ function landing(why,lang=navigator.language.slice(0,2)){
     h("header",{},brand(),themeButton(),h("label",{},icon("globe"),select)),
     h("section",{class:"entry"},
       h("div",{class:"emblem"},icon("inbox")),
-      h("h1",{text:title}),h("p",{text:why==="down"?down:description}),
+      h("h1",{text:title}),h("p",{text:why==="down"?down:standalone?({
+        pt:"Cole seu link pessoal uma vez para entrar neste dispositivo.",
+        es:"Pega tu enlace personal una vez para iniciar sesión en este dispositivo."
+      })[lang]||"Paste your personal link once to sign in on this device.":description}),
       why==="down"?h("button",{class:"primary",onclick:()=>location.reload(),text:retry}):
       h("form",{onsubmit:submit},h("label",{for:"personal",text:label}),h("div",{class:"field"},icon("link"),input),problem,
         h("button",{class:"primary"},go,icon("arrow"))),
@@ -530,8 +552,26 @@ function landing(why,lang=navigator.language.slice(0,2)){
 let ME=null;
 async function boot(){
   const app=$("#app");
+  // iOS copies cookies into a new Home Screen app, but not Safari local storage.
+  if(standalone&&!token){
+    const ticket=document.cookie.match(/(?:^|;\s*)chlorum_install=([0-9a-f]{48})(?:;|$)/)?.[1];
+    if(ticket){
+      try{
+        token=(await call("activate_device",{ticket})).device;
+        try{localStorage.setItem("equipe_k",token)}catch{}
+        installCookie("");
+      }catch(e){
+        if(e.code!=="bad_ticket"){landing("down");return}
+        installCookie("");
+      }
+    }
+  }
   if(!token){landing("none");return}
-  try{ME=(await call("me")).me}catch(e){
+  try{
+    const result=await call("me",{prepare_install:appleMobile&&!standalone});
+    ME=result.me;
+    if(result.ticket)installCookie(result.ticket);
+  }catch(e){
     if(e.code==="bad_token"){try{localStorage.removeItem("equipe_k")}catch(_){}landing("bad")}else landing("down");return}
   document.documentElement.lang=ME.lang==="es"?"es":ME.lang==="en"?"en":"pt-BR";
   if(ME.admin){document.body.classList.add("admin");document.title="Follow-ups · Chlorum";adminBoot()}

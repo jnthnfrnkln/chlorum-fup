@@ -1,8 +1,10 @@
 // Equipe portal API. One POST endpoint; every call carries the viewer's
-// personal link token. A token maps to one person; admins (JF) see all.
+// personal link or device token. A token maps to one person; admins (JF) see all.
 import postgres from "npm:postgres@3.4.5";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 3 });
+const newSecret = () => Array.from(crypto.getRandomValues(new Uint8Array(24)),
+  b => b.toString(16).padStart(2, "0")).join("");
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -64,17 +66,45 @@ Deno.serve(async (req) => {
     }
   }
 
+  const action = String(body.action ?? "");
+  if (action === "activate_device") {
+    const ticket = String(body.ticket ?? "");
+    if (!/^[0-9a-f]{48}$/.test(ticket)) return json({ error: "bad_ticket" }, 401);
+    const device = "device_" + newSecret();
+    // Atomically replace the single-use ticket, even if two apps race to redeem it.
+    const [session] = await sql`
+      update equipe.device_sessions s set pending=false,
+        secret_hash=sha256(convert_to(${device},'UTF8')), expires_at=now()+interval '180 days'
+      from equipe.people p where s.person_slug=p.slug and s.link_hash=sha256(convert_to(p.token,'UTF8'))
+        and s.pending and s.expires_at>now() and s.secret_hash=sha256(convert_to(${ticket},'UTF8'))
+      returning s.person_slug`;
+    return session ? json({ device }) : json({ error: "bad_ticket" }, 401);
+  }
   const token = String(body.token ?? "");
-  if (!/^[0-9a-f]{48}$/.test(token)) return json({ error: "bad_token" }, 401);
-  const [me] = await sql`select slug, name, role, lang, is_admin from equipe.people where token = ${token}`;
+  if (!/^(device_)?[0-9a-f]{48}$/.test(token)) return json({ error: "bad_token" }, 401);
+  const isDevice = token.startsWith("device_");
+  const [me] = isDevice ? await sql`
+    select p.slug, p.name, p.role, p.lang, p.is_admin from equipe.people p
+    join equipe.device_sessions s on s.person_slug=p.slug
+    where s.secret_hash=sha256(convert_to(${token},'UTF8')) and not s.pending
+      and s.expires_at>now() and s.link_hash=sha256(convert_to(p.token,'UTF8'))`
+    : await sql`select slug, name, role, lang, is_admin from equipe.people where token = ${token}`;
   if (!me) return json({ error: "bad_token" }, 401);
   await sql`update equipe.people set last_seen_at = now() where slug = ${me.slug}`;
   const admin = me.is_admin as boolean;
-  const action = String(body.action ?? "");
 
   try {
     // ---------- shared by both roles ----------
-    if (action === "me") return json({ me: { slug: me.slug, name: me.name, role: me.role, lang: me.lang, admin } });
+    if (action === "me") {
+      let ticket;
+      if (body.prepare_install === true && !isDevice) {
+        ticket = newSecret();
+        await sql`delete from equipe.device_sessions where expires_at<=now()`;
+        await sql`insert into equipe.device_sessions(secret_hash,person_slug,link_hash)
+          values (sha256(convert_to(${ticket},'UTF8')),${me.slug},sha256(convert_to(${token},'UTF8')))`;
+      }
+      return json({ me: { slug: me.slug, name: me.name, role: me.role, lang: me.lang, admin }, ticket });
+    }
 
     // ---------- direct report ----------
     if (!admin) {

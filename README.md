@@ -8,6 +8,12 @@ A small portal where JF shares open to-dos with his direct reports and they post
 
 Updates flow back into JF's vault and the Organizer through a scheduled Claude task.
 
+## Home Screen and desktop installation
+
+Open the personal link in Safari, wait for the workspace to load, then choose **Share → Add to Home Screen**. Keep **Open as Web App** enabled when offered. Open the new icon within 15 minutes. On iOS 17.2 and later, Safari can copy the temporary sign-in cookie into the installed app. If prompted, paste the personal link once. Desktop browsers use the same manifest and icons.
+
+The manifest contains no credentials. The portal exchanges the one-time ticket for a separate 180-day device session. Rotating a personal link invalidates its device sessions. Apply `supabase/home-screen.sql` before deploying the portal function on a new database.
+
 ## JF’s daily plan
 
 In **My to-dos**, choose **Today · 1–3–5**. Drag a task from the backlog or use **Plan today** to pick up to one critical, three important and five minor tasks. Choose **Unplan** to return a task to the backlog. Daily choices leave Organizer priorities and due dates unchanged.
