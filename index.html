@@ -401,6 +401,14 @@ button.theme{width:35px;padding:0;flex:none;border-radius:50%;color:var(--ink);b
 .planTask{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:12px;background:var(--surface)}
 .planTask[draggable=true]{cursor:grab}
 .planText{overflow-wrap:anywhere;font-weight:500}
+button.askAI{flex:none;font-size:12px;padding:4px 9px;min-height:30px;height:auto;color:var(--accent);background:var(--accent-soft);border-color:transparent}
+button.askAI:hover{border-color:currentColor}
+.itemcell .askAI,.meta .askAI{margin-left:auto}
+.aiDialog{width:min(500px,94vw);border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--ink);background:var(--surface);overflow-wrap:anywhere}
+.aiDialog::backdrop{background:rgba(18,18,16,.46)}
+.aiDialog textarea{width:100%;min-height:100px;margin:8px 0}
+.aiDialog .result{white-space:pre-wrap;margin-bottom:12px}
+.aiDialog .result p{padding:10px;background:var(--sunk);border-radius:8px}
 .planTask.completed .planText{color:var(--muted);text-decoration:line-through}
 .late{display:block;color:var(--bad);margin-top:3px}
 .buckets .planTask{grid-template-columns:auto minmax(0,1fr);align-items:start;margin-top:9px;border-radius:8px;box-shadow:var(--shadow)}
@@ -722,6 +730,11 @@ async function adminBoot(){
       if(!S.data)await importBrowserPlan(data);
       if(request!==generation)return;
       if(background&&!canRefresh())return;
+      // Personal portal titles can be edited independently of the vault source.
+      for(const i of data.items)if(i.person_slug==="mine"&&i.title){
+        i.originalText=i.vault_text;
+        i.vault_text=i.title;
+      }
       S.data=data;
       day=data.plan.day;
       const mine=new Map(data.items.filter(i=>i.person_slug==="mine"&&i.status!=="dropped").map(i=>[i.id,i]));
@@ -781,7 +794,7 @@ async function adminBoot(){
         ondragstart:e=>{dragging=i;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",i.id)},
         ondragend:()=>{dragging=null;document.querySelectorAll(".planDrop.over").forEach(n=>n.classList.remove("over"))}},
         h("label",{class:"planCheck"},tick),h("div",{class:"planText"},
-          h("button",{class:"linkish",onclick:()=>openItem(i,null)},...itemText(i.vault_text)),
+          h("button",{class:"linkish",onclick:()=>openItem(i,null)},...itemText(i.vault_text))," ",askAI(i),
           !done&&pick?.date<day?h("small",{class:"late",text:"Overdue · "+fmtDate(pick.date,"en")}):null),
         done?null:daySelect(i));
     }
@@ -990,11 +1003,11 @@ async function adminBoot(){
     const groups=[["Done this week",sorted.filter(i=>i.status==="done"&&t(i)&&new Date(t(i))>=week)],
       ["Done earlier",sorted.filter(i=>i.status==="done"&&!(t(i)&&new Date(t(i))>=week))],["Dropped",sorted.filter(i=>i.status==="dropped")]];
     const row=i=>{const open=S.exp===i.id,who=all?(i.person_slug==="mine"?"Me":pname[i.person_slug]):null,d=closedAt(i);
-      return h("div",{class:"crow-wrap"},h("button",{class:"crow "+i.status,"aria-expanded":String(open),onclick:()=>{S.exp=open?null:i.id;render()}},
+      return h("div",{class:"crow-wrap"},h("div",{style:"display:flex;align-items:center"},h("button",{class:"crow "+i.status,"aria-expanded":String(open),onclick:()=>{S.exp=open?null:i.id;render()}},
           h("span",{class:"cmark"},icon(i.status==="done"?"check":"x")),
           h("span",{class:"ctext"},...itemText(i.vault_text)),
           who?h("span",{class:"cwho",text:who}):null,
-          h("span",{class:"cdate",text:d?fmtDate(d,"en"):""})),
+          h("span",{class:"cdate",text:d?fmtDate(d,"en"):""})),askAI(i)),
         open?adminCard(i,who):null)};
     return h("div",{class:"closed"},groups.filter(g=>g[1].length).map(([t,its])=>h("section",{class:"cgroup"},
       h("h3",{},t,h("span",{class:"n",text:String(its.length)})),its.map(row))));
@@ -1022,7 +1035,7 @@ async function adminBoot(){
         catch(e){tick.checked=!tick.checked;tick.disabled=false;toast("Could not save")}});
       const cell={who:()=>h("td",{text:COLS.who.v(i)}),
         item:()=>h("td",{class:"itemcell"},tick,h("button",{class:"linkish","aria-expanded":String(open),onclick:()=>{S.exp=open?null:i.id;render()}},
-          Seen.isNew(i)?h("span",{class:"pill new",text:"New"}):null,i.jf_unread?h("span",{class:"pill new",text:"Update"}):null," ",...itemText(i.vault_text))),
+          Seen.isNew(i)?h("span",{class:"pill new",text:"New"}):null,i.jf_unread?h("span",{class:"pill new",text:"Update"}):null," ",...itemText(i.vault_text)),askAI(i)),
         status:()=>h("td",{},st),priority:()=>h("td",{},pr),
         tags:()=>h("td",{class:"tag",text:(i.tags||[]).map(t=>"#"+t).join(" ")}),
         added:()=>h("td",{class:"nowrap",text:fmtDate(i.created_at,"en")}),
@@ -1055,7 +1068,7 @@ async function adminBoot(){
         h("p",{class:"btitle"},...itemText(i.vault_text)),
         h("div",{class:"bfoot"},(i.tags||[]).map(t=>h("span",{class:"tag",text:"#"+t})),h("span",{style:"flex:1"}),
           n?h("span",{class:"ic",title:n+" update"+(n===1?"":"s")},icon("msg"),String(n)):null,i.shared?h("span",{class:"ic",title:"Shared with them"},icon("share")):null,
-          h("span",{text:fmtDate(i.created_at,"en")})));
+          h("span",{text:fmtDate(i.created_at,"en")}),askAI(i)));
       el.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",i.id);e.dataTransfer.effectAllowed="move";el.classList.add("dragging")});
       el.addEventListener("dragend",()=>el.classList.remove("dragging"));return el};
     const cols=BOARD.map(c=>{let its=list.filter(i=>c.has.includes(i.status)).sort(byAge);
@@ -1206,6 +1219,67 @@ async function adminBoot(){
     }
     return L?h("div",{class:"assigned"},h("strong",{text:"Assigned from your list"}),h("span",{class:"sub",text:" · "+L.vault_text.slice(0,120)})):null;
   }
+  function askAI(i){
+    return h("button",{type:"button",class:"askAI",text:"Ask AI",title:"Ask about or edit this item",
+      onkeydown:e=>e.stopPropagation(),onclick:e=>{
+        e.preventDefault();e.stopPropagation();
+        const parent=e.currentTarget.closest(".itemdlg");
+        const target={item_id:i.id,revision:i.revision};
+        const input=h("textarea",{maxlength:3000,required:true,"aria-label":"Instructions",
+          placeholder:i.shared?"Summarize the discussion and draft a reply.":"Set priority to P1 and move the due date to Friday."});
+        const result=h("div",{class:"result","aria-live":"polite"});
+        const ask=h("button",{class:"primary",type:"submit",text:"Ask AI"});
+        const cancel=h("button",{type:"button",text:"Close",onclick:()=>dlg.close()});
+        const dlg=h("dialog",{class:"aiDialog","aria-label":"Ask AI",onclose:()=>dlg.remove(),
+          onkeydown:e=>e.stopPropagation(),oncancel:e=>{if(cancel.disabled)e.preventDefault()}});
+        const fail=err=>{
+          result.textContent=({stale:"This item changed. Close and refresh before trying again.",
+            ai_unconfigured:"Ask AI needs a server API key. Contact the portal administrator.",
+            unknown_action:"The portal server needs an update to enable Ask AI.",
+            ai_failed:"Couldn’t get a valid answer. Try again or rephrase your instructions."})[err.code]||"Couldn’t confirm the request. Refresh to check the item.";
+        };
+        input.oninput=()=>result.replaceChildren();
+        const submit=async ev=>{
+          ev.preventDefault();
+          const instruction=input.value.trim();
+          if(!instruction||ask.disabled)return;
+          ask.disabled=input.readOnly=true;
+          result.textContent="Reading this item and its discussion…";
+          try{
+            const {edit}=await call("ask_item",{...target,instruction});
+            if(!dlg.open)return;
+            result.replaceChildren(h("div",{text:edit.answer}));
+            const fields={title:"Portal title",priority:"Priority",tags:"Tags",status:"Status",due:"Due date",reply:"Reply to teammate"};
+            const display=(k,v)=>k==="tags"?(v||[]).join(", ")||"None":k==="status"?T.en.st[v]||v:k==="priority"&&v?"P"+v:v||"None";
+            let changes=0;
+            for(const [k,label] of Object.entries(fields)){
+              if(edit[k]===null)continue;
+              const current=k==="title"?i.title||i.vault_text:i[k];
+              result.append(h("p",{},h("strong",{text:label}),"\n",k==="reply"?"":display(k,current)+" → ",display(k,edit[k])));
+              changes++;
+            }
+            if(!changes)return;
+            if(i.shared)result.append(h("p",{text:"Your teammate can see title, status, due date and reply changes."}));
+            if(i.linked_id&&edit.status)result.append(h("p",{text:"Status also changes on the linked task."}));
+            const apply=h("button",{type:"button",class:"primary",text:edit.reply?"Apply and send reply":"Apply changes",onclick:async()=>{
+              apply.disabled=ask.disabled=cancel.disabled=input.readOnly=true;
+              try{
+                await call("apply_item",{...target,edit});
+                dlg.close();
+                if(parent)parent.querySelector(".previewbar button").click();
+                toast("Changes saved");await load();
+              }catch(err){fail(err);ask.disabled=cancel.disabled=input.readOnly=false}
+            }});
+            result.append(apply);
+          }catch(err){fail(err)}
+          finally{ask.disabled=input.readOnly=false}
+        };
+        dlg.append(h("form",{onsubmit:submit},h("strong",{text:i.title||i.vault_text}),
+          h("p",{class:"sub",text:"OpenAI receives your instructions, this item and its discussion. Review changes before saving. Title and due date edits apply in the portal only."}),
+          input,result,h("div",{class:"row"},ask,cancel)));
+        document.body.append(dlg);dlg.showModal();input.focus();
+      }});
+  }
   function adminCard(i,who){
     const own=i.person_slug==="mine"; // JF's own to-dos: mirror of the Organizer lists, nothing to share
     const titleTa=h("textarea",{"aria-label":"What they will see"},i.title||i.vault_text);
@@ -1248,7 +1322,8 @@ async function adminBoot(){
         i.jf_unread?h("span",{class:"pill new",text:"New update"}):null,
         !i.last_update_at&&i.created_at?h("span",{title:"First added to your vault list",text:"added "+fmtDate(i.created_at,"en")}):null,
         i.last_update_at?h("span",{text:"updated "+fmtDT(i.last_update_at,"en")}):null,
-        i.title_local&&i.shared?h("span",{text:"translated"}):null),
+        i.title_local&&i.shared?h("span",{text:"translated"}):null,askAI(i)),
+      i.originalText&&i.originalText!==i.title?h("p",{class:"sub",text:"Vault · "+i.originalText}):null,
       metaEdit,
       own&&S.person==="mine"&&!S.today&&!["done","dropped"].includes(i.status)?
         h("label",{class:"row"},"Today · 1–3–5",daySelect(i)):null,

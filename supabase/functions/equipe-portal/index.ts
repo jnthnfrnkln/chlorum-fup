@@ -1,6 +1,7 @@
 // Equipe portal API. One POST endpoint; every call carries the viewer's
 // personal link or device token. A token maps to one person; admins (JF) see all.
 import postgres from "npm:postgres@3.4.5";
+import { propose, validate } from "./assistant.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 3 });
 const newSecret = () => Array.from(crypto.getRandomValues(new Uint8Array(24)),
@@ -162,12 +163,58 @@ Deno.serve(async (req) => {
         where not p.is_admin group by p.slug order by p.name`;
       const items = await itemsWithUpdates(sql`
         select id, person_slug, vault_text, source_link, title, title_local, shared, shared_at, status, due,
-               last_update_at, jf_unread, created_at, updated_at, priority, tags, meta_pending,
+               last_update_at, jf_unread, created_at, updated_at, xmin::text as revision, priority, tags, meta_pending,
                (vault_key like 'new:%') as pending_add, linked_id
         from equipe.items where status not in ('gone_from_vault')
         order by jf_unread desc, shared desc, coalesce(last_update_at, created_at) desc`, true);
       const [row] = await sql`select equipe.daily_plan() as plan`;
       return json({ people, items, plan: row.plan });
+    }
+    if (action === "ask_item" || action === "apply_item") {
+      const id = String(body.item_id), revision = String(body.revision);
+      const [item] = await sql`
+        select person_slug, vault_text, title, title_local, status, shared, priority, tags, due::text
+        from equipe.items where id = ${id}::uuid and xmin::text = ${revision} and status <> 'gone_from_vault'`;
+      if (!item) return json({ error: "stale" }, 409);
+      if (action === "ask_item") {
+        const instruction = String(body.instruction ?? "").trim();
+        if (!instruction || instruction.length > 3000) return json({ error: "bad_instruction" }, 400);
+        const key = Deno.env.get("OPENAI_API_KEY");
+        if (!key) return json({ error: "ai_unconfigured" }, 503);
+        const updates = await sql`select author, body, status, created_at from equipe.updates
+          where item_id = ${id}::uuid order by created_at`;
+        try {
+          const edit = await propose(key, Deno.env.get("OPENAI_MODEL"),
+            instruction, { ...item, updates }, ADMIN_STATUSES);
+          if (validate(edit, ADMIN_STATUSES, item.shared)) return json({ edit });
+        } catch { /* Keep model responses and discussion content out of logs. */ }
+        return json({ error: "ai_failed" }, 502);
+      }
+      const edit = body.edit;
+      if (!validate(edit, ADMIN_STATUSES, item.shared)) return json({ error: "bad_edit" }, 400);
+      const { title, status, priority, tags, due, reply } = edit;
+      const changeStatus = status !== null && status !== item.status;
+      const saved = await sql.begin(async tx => {
+        const [row] = await tx`update equipe.items set
+          title = coalesce(${title}::text,title),
+          title_local = case when ${title !== null} then null else title_local end,
+          status = coalesce(${status}::text,status),
+          due = case when ${due !== null} then ${due || null}::date else due end,
+          priority = case when ${priority !== null} then ${priority || null}::smallint else priority end,
+          tags = coalesce(${tags}::text[],tags),
+          meta_pending = meta_pending or ${priority !== null || tags !== null},
+          report_unread = report_unread or (shared and ${changeStatus || title !== null || due !== null || !!reply}),
+          jf_unread = jf_unread and ${!changeStatus && !reply},
+          last_update_at = case when ${!!reply} then now() else last_update_at end,
+          updated_at = now()
+          where id = ${id}::uuid and xmin::text = ${revision} returning id`;
+        if (!row) return false;
+        if (changeStatus) await tx`insert into equipe.updates (item_id,author,body,status)
+          values (${id},'system',${"status:" + status},${status})`;
+        if (reply) await tx`insert into equipe.updates (item_id,author,body) values (${id},'jf',${reply})`;
+        return true;
+      });
+      return saved ? json({ ok: true }) : json({ error: "stale" }, 409);
     }
     if (action === "share") {
       const shared = !!body.shared;

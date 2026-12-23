@@ -23,3 +23,15 @@ Open the same personal admin link on each device. The portal saves daily choices
 On first load each browser merges its old `chlorum_135` choices into available slots. Existing server choices and explicit removals take precedence. Extra open tasks remain in the backlog. After acknowledgement the browser keeps the original data as `chlorum_135_backup`.
 
 For deployment, apply `supabase/daily-plan.sql` after the existing schema and sync role, deploy the updated `equipe-portal` function with its existing personal-link authentication settings, then publish the frontend. The old frontend can continue using the updated API during rollout.
+
+## Ask AI
+
+Admin users can ask about a single item, review proposed edits and apply them together. The server sends the instruction, selected item fields and its discussion to OpenAI when the user clicks Ask AI in the dialog. Instructions and private answers stay out of the discussion. A confirmed reply posts as JF on a shared item.
+
+Configure the Supabase Edge Function secret `OPENAI_API_KEY`. Ask AI defaults to `gpt-6.1-terra` with low reasoning effort. Set `OPENAI_MODEL` to override the model. Other models use their own default reasoning settings and must support Responses API structured outputs.
+
+Deploy the entire `equipe-portal` function with its existing authentication settings before publishing the frontend. No schema migration is required. Never put the key in GitHub Pages.
+
+Personal titles override the displayed portal text. Team titles edit what the teammate sees when shared. The original vault line stays intact. Due dates are portal edits and may be replaced by the vault sync. Priority, tags and status use existing sync behavior, including linked status changes. Refresh and ask again if the item changed during review.
+
+Run `deno test supabase/functions/equipe-portal/assistant_test.ts` for offline tests.
