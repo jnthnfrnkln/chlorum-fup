@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
         !(["Critical", "Important", "Minor"].includes(p.bucket) || (!importing && p.bucket === "")) ||
         (importing && !/^\d{4}-\d{2}-\d{2}$/.test(p.date))
       )) return json({ error: "bad_plan" }, 400);
-      const [row] = await sql`select equipe.daily_plan(${JSON.stringify(changes)}::jsonb, ${importing}) as plan`;
+      const [row] = await sql`select equipe.daily_plan(${sql.json(changes)}::jsonb, ${importing}) as plan`;
       return json(row.plan);
     }
     if (action === "admin_list") {
