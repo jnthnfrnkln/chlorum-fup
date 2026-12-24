@@ -415,6 +415,22 @@ button.askAI:hover{border-color:currentColor}
 .aiDialog .choices label{display:flex;gap:8px;align-items:start;padding:6px 0}
 .aiDialog input[type=search]{width:100%}
 .aiDialog .choices input{flex:none}
+.aiDialog.workspace[open]{width:min(650px,95vw);max-height:91dvh;display:flex;flex-direction:column;gap:12px}
+.workspace .conversation{overflow:auto;min-height:60px;overscroll-behavior:contain}
+.workspace .question{margin:16px 0 10px auto;max-width:88%;padding:10px 14px;background:var(--accent-soft);border-radius:14px 14px 2px 14px;white-space:pre-wrap}
+.workspace .answer{white-space:pre-wrap;line-height:1.55}
+.workspace .draft{border:1px solid var(--line);border-radius:10px;margin:9px 0;padding:12px}
+.workspace .linkish{display:block;text-align:left;margin:8px 0;white-space:normal}
+.workspace form{border-top:1px solid var(--line);padding-top:10px}
+.workspace textarea{min-height:72px;max-height:20dvh}
+.workspace .row{justify-content:space-between}
+.workspace .examples button{text-align:left;height:auto;white-space:normal;margin:2px 0}
+.phead button.workspaceBtn{background:var(--accent-soft);color:var(--accent)}
+@media(max-width:760px){
+  .aiDialog.workspace{padding:15px}
+  .phead .actions:has(.workspaceBtn) button.primary{grid-column:auto;order:0}
+  .phead .actions .todayToggle{grid-column:1/-1}
+}
 .planTask.completed .planText{color:var(--muted);text-decoration:line-through}
 .late{display:block;color:var(--bad);margin-top:3px}
 .buckets .planTask{grid-template-columns:auto minmax(0,1fr);align-items:start;margin-top:9px;border-radius:8px;box-shadow:var(--shadow)}
@@ -984,6 +1000,7 @@ async function adminBoot(){
               }},icon(planning?"cards":"inbox"),planning?"All tasks":"Today · 1–3–5"):null,
               (all||p.slug==="mine")?null:h("button",{onclick:()=>preview(p,items),text:"Preview"}),
               (all||p.slug==="mine")?null:h("button",{onclick:async()=>{try{const {token:t}=await call("link",{slug:p.slug});const url=location.origin+location.pathname+"#k="+t;await navigator.clipboard.writeText(url);toast("Personal link copied")}catch(e){toast("Could not copy the link")}},text:"Copy link"}),
+              h("button",{class:"workspaceBtn",onclick:workspaceAI,text:"Ask AI · All lists"}),
               h("button",{class:"primary",onclick:()=>addDialog(all?"mine":p.slug),text:"+ Add item"}))),
           ...(planning?[planView(scope)]:[h("div",{class:"toolbar"},
             board?h("span",{}):h("div",{class:"tabs",role:"group"},Object.keys(tabs).map(k=>h("button",{"aria-pressed":String(S.tab===k),onclick:()=>{S.tab=k;save();render()}},labels[k],h("span",{class:"n",text:String(matches.filter(tabs[k]).length)})))),
@@ -1224,6 +1241,102 @@ async function adminBoot(){
       return h("div",{class:"row"},h("button",{class:"ghost",onclick:()=>assignDialog(i),text:"Assign to a teammate…"}));
     }
     return L?h("div",{class:"assigned"},h("strong",{text:"Assigned from your list"}),h("span",{class:"sub",text:" · "+L.vault_text.slice(0,120)})):null;
+  }
+  function workspaceAI(){
+    const dlg=h("dialog",{class:"aiDialog workspace","aria-label":"Ask AI across all lists",onclose:()=>dlg.remove()});
+    const thread=h("div",{class:"conversation",text:"Loading private chat…"});
+    const status=h("div",{class:"sub",role:"status"});
+    const input=h("textarea",{"aria-label":"Ask about all lists",maxlength:3000,required:true,
+      placeholder:"What’s overdue across the team? Or ask me to create tasks…"});
+    const only=h("input",{type:"checkbox"});
+    const notice=h("div",{class:"sub"});
+    const explain=()=>notice.textContent=only.checked?
+      "OpenAI receives only your instructions and team roster. New tasks start private.":
+      "OpenAI receives all portal tasks, discussions, plan, roster and recent general chat. Only you see this conversation.";
+    only.onchange=explain;explain();
+    const send=h("button",{type:"submit",class:"primary",text:"Ask AI"});
+    const close=h("button",{type:"button",class:"ghost",text:"Close",onclick:()=>dlg.close()});
+    let busy=false,offset=0;
+    function working(value,message=""){
+      busy=value;send.disabled=input.readOnly=only.disabled=value;
+      status.textContent=message;
+      thread.querySelectorAll("button").forEach(b=>b.disabled=value);
+    }
+    function link(id){
+      const item=S.data.items.find(t=>t.id===id);
+      if(!item)return h("span",{class:"sub",text:"Item unavailable · refresh to check"});
+      const who=item.person_slug==="mine"?"Me":S.data.people.find(p=>p.slug===item.person_slug)?.name||item.person_slug;
+      return h("button",{type:"button",class:"linkish",text:who+" · "+(item.title||item.vault_text),onclick:()=>{
+        dlg.close();openItem(item,who);
+      }});
+    }
+    function turnCard(t){
+      const {answer,create,sources}=t.proposal;
+      const card=h("article",{},h("div",{class:"question",text:t.instruction}),
+        h("div",{class:"answer",text:answer}),
+        sources.length?h("details",{},h("summary",{text:"Referenced tasks ("+sources.length+")"}),sources.map(link)):null);
+      if(t.applied_at){
+        card.append(h("strong",{text:"Created privately"}),...t.created_ids.map(link));
+      }else if(create.length){
+        const apply=h("button",{type:"button",class:"primary",text:"Create "+create.length+" private task"+(create.length===1?"":"s"),
+          onclick:async()=>{
+            if(busy)return;
+            close.disabled=true;working(true,"Creating tasks…");
+            try{
+              const {created}=await call("create_workspace",{turn_id:t.id});
+              await load();
+              card.replaceWith(turnCard({...t,created_ids:created,applied_at:true}));
+              working(false,"Saved privately. Use Share on a task to show it to a teammate.");
+            }catch(e){
+              working(false,e.code==="stale"?"Already applied or no longer available. Reopen the chat to refresh.":"Couldn’t confirm the save. Reopen the chat to check.");
+            }finally{close.disabled=false}
+          }});
+        card.append(...create.map(c=>{
+          const owner=c.owner==="mine"?"Me · "+LISTS.find(([key])=>key===c.list)?.[1]:S.data.people.find(p=>p.slug===c.owner)?.name||c.owner;
+          return h("div",{class:"draft"},h("strong",{text:owner}),h("div",{text:c.text}),
+            h("div",{class:"sub",text:[c.priority?"P"+c.priority:"",c.due?"Due "+c.due:"",...c.tags.map(tag=>"#"+tag)].filter(Boolean).join(" · ")}));
+        }),apply);
+      }
+      return card;
+    }
+    const older=h("button",{type:"button",class:"ghost",text:"Earlier questions",onclick:()=>historyPage()});
+    const examples=h("div",{class:"examples"},["Which P1 tasks are blocked, and who owns them?","What needs my attention today?","Create a task for me to review the budget on Friday."].map(q=>
+      h("button",{type:"button",class:"ghost",text:q,onclick:()=>{input.value=q;input.focus()}})));
+    async function historyPage(){
+      if(busy)return;
+      working(true);
+      const height=thread.scrollHeight;
+      try{
+        const {turns}=await call("workspace_history",{offset});
+        if(!offset)thread.replaceChildren();
+        older.remove();
+        thread.prepend(...turns.reverse().map(turnCard));
+        if(turns.length===25)thread.prepend(older);
+        if(!offset&&!turns.length)thread.append(examples);
+        thread.scrollTop=offset?thread.scrollHeight-height:thread.scrollHeight;
+        offset+=turns.length;working(false);
+      }catch{
+        if(!offset)thread.replaceChildren(examples);
+        working(false,"Couldn’t load private history. Reopen to retry.");
+      }
+    }
+    const form=h("form",{onsubmit:async e=>{
+      e.preventDefault();
+      const instruction=input.value.trim();
+      if(!instruction||busy)return;
+      working(true,only.checked?"Drafting tasks…":"Reading all lists and discussions…");
+      try{
+        const {turn}=await call("ask_workspace",{instruction,create_only:only.checked});
+        if(!dlg.open)return;
+        examples.remove();input.value="";offset++;
+        const card=turnCard(turn);thread.append(card);
+        thread.scrollTop=thread.scrollHeight-card.offsetHeight;working(false);input.focus();
+      }catch{working(false,"Couldn’t get an answer. Your question is still here. Please retry.")}
+    }},notice,input,h("div",{class:"row"},h("label",{class:"row"},only,"Create only"),send),status);
+    input.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();form.requestSubmit()}};
+    dlg.oncancel=e=>{if(close.disabled)e.preventDefault()};
+    dlg.append(h("div",{class:"row"},h("strong",{text:"Ask AI · All lists"}),close),thread,form);
+    document.body.append(dlg);dlg.showModal();input.focus();historyPage();
   }
   function askAI(i){
     return h("button",{type:"button",class:"askAI",text:"Ask AI",title:"Ask about or edit this item",

@@ -26,6 +26,10 @@ For deployment, apply `supabase/daily-plan.sql` after the existing schema and sy
 
 ## Ask AI
 
+Choose **Ask AI · All lists** beside **Add item** to query the entire admin workspace, regardless of filters. Questions include personal and team items (including closed items), discussions, planning buckets, roster, and the last six general chat exchanges. Private item chats are separate. Open **Referenced tasks** to check answers against source items. This queries portal records only. It cannot read unrelated Obsidian notes or email.
+
+For a new task, specify the owner, priority, date, and list as needed. **Create only** skips the workspace snapshot and history and sends just your request and roster to OpenAI. Inspect the proposed batch before confirming. Tasks start private and the original proposal can only be applied once. A general question never edits an existing task.
+
 In the admin portal, choose **Ask AI** on a personal or team item. Ask a question, request edits, split the work into smaller tasks or attach up to five tasks for comparison. Ask to link attached tasks to keep a shortcut in both dialogs. Nothing changes on the task until you review the proposal and apply it.
 
 - **Private history** saves successful prompts, answers, proposed edits and their application state per admin and item. The dialog shows the latest 100 with paging. Earlier requests made before the upgrade cannot be recovered. OpenAI receives the instruction, selected item and discussion, team names and slugs, the last 12 exchanges and attached task fields. The vault sync and teammates have no access to the private conversation.
@@ -34,7 +38,7 @@ In the admin portal, choose **Ask AI** on a personal or team item. Ask a questio
 
 ### Deployment
 
-1. Apply `supabase/assistant.sql` after the existing sync role, assignment and priority migrations. This adds private tables and Obsidian sync state.
+1. Apply `supabase/assistant.sql` and `supabase/workspace-ai.sql` after the existing sync role, assignment, daily plan and priority migrations. This adds private tables and Obsidian sync state.
 2. Configure the Supabase Edge Function secret `OPENAI_API_KEY`. The default model is `gpt-6.1-terra` with low reasoning effort. An optional `OPENAI_MODEL` override must support Responses API structured outputs. Never put secrets in GitHub Pages.
 3. Deploy the full `equipe-portal` function with existing personal-link authentication settings. Publish the frontend and reload previously open tabs.
 4. The Windows task **Chlorum Portal Fields** runs daily at 08:35 São Paulo time while JF is signed in, with missed runs enabled. It uses the signed-in Supabase and Git CLIs and a dedicated LifeWiki checkout. The private repository contains the runner and tests alongside the morning sync helper. The task records its results in `%LOCALAPPDATA%\ChlorumPortalSync\sync.log`.

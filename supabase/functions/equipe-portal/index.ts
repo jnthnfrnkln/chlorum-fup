@@ -2,6 +2,7 @@
 // personal link or device token. A token maps to one person; admins (JF) see all.
 import postgres from "npm:postgres@3.4.5";
 import { assistantAction } from "./actions.ts";
+import { workspaceAction } from "./workspace.ts";
 import { LISTS } from "./assistant.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 3 });
@@ -171,6 +172,8 @@ Deno.serve(async (req) => {
       const [row] = await sql`select equipe.daily_plan() as plan`;
       return json({ people, items, plan: row.plan });
     }
+    if (["workspace_history","ask_workspace","create_workspace"].includes(action))
+      return await workspaceAction(sql,body,me.slug);
     if (["ai_history","ask_item","apply_item"].includes(action))
       return assistantAction(sql,body,me.slug,ADMIN_STATUSES);
     if (action === "share") {
