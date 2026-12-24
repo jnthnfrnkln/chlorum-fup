@@ -1,5 +1,5 @@
 import type postgres from "npm:postgres@3.4.5";
-import { LISTS, propose, validate } from "./assistant.ts";
+import { LISTS, ModelError, propose, validate } from "./assistant.ts";
 
 export async function assistantAction(
   sql: postgres.Sql,
@@ -59,12 +59,14 @@ export async function assistantAction(
         previous,
         roster,
         related,
-      }, statuses);
-    } catch {
-      return result({ error: "ai_failed" }, 502);
+      }, statuses, owners, ids);
+    } catch (error) {
+      const reason = error instanceof ModelError ? error.message :
+        error instanceof Error && error.name === "TimeoutError" ? "timeout" : "connection_or_format";
+      return result({ error: "ai_failed", reason }, 502);
     }
     if (!validate(edit, statuses, item.shared, owners, ids, item.person_slug)) {
-      return result({ error: "ai_failed" }, 502);
+      return result({ error: "ai_failed", reason: "invalid_proposal" }, 502);
     }
     const [turn] =
       await sql`insert into equipe.ai_turns(item_id,admin_slug,instruction,proposal,revision,context_ids)
