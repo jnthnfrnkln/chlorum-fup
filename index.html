@@ -409,6 +409,12 @@ button.askAI:hover{border-color:currentColor}
 .aiDialog textarea{width:100%;min-height:100px;margin:8px 0}
 .aiDialog .result{white-space:pre-wrap;margin-bottom:12px}
 .aiDialog .result p{padding:10px;background:var(--sunk);border-radius:8px}
+.aiDialog .history,.aiDialog .choices{max-height:24vh;overflow:auto}
+.aiDialog .history article{padding:10px;background:var(--sunk);border-radius:8px;margin:8px 0;white-space:pre-wrap}
+.aiDialog summary{padding:8px 0;cursor:pointer;font-weight:600}
+.aiDialog .choices label{display:flex;gap:8px;align-items:start;padding:6px 0}
+.aiDialog input[type=search]{width:100%}
+.aiDialog .choices input{flex:none}
 .planTask.completed .planText{color:var(--muted);text-decoration:line-through}
 .late{display:block;color:var(--bad);margin-top:3px}
 .buckets .planTask{grid-template-columns:auto minmax(0,1fr);align-items:start;margin-top:9px;border-radius:8px;box-shadow:var(--shadow)}
@@ -718,7 +724,7 @@ async function adminBoot(){
       if(plan.skipped)toast("Plan merged. Tasks that didn’t fit stay in the backlog.");
     }catch{toast("Couldn’t import this browser’s plan. Refresh to retry.")}
   }
-  const canRefresh=()=>S.data&&S.person==="mine"&&S.today&&!document.hidden&&!saving&&!$(".itemdlg")&&
+  const canRefresh=()=>S.data&&S.person==="mine"&&S.today&&!document.hidden&&!saving&&!$(".itemdlg")&&!$(".aiDialog")&&
     !document.activeElement?.matches("input,select,textarea")&&!$(".planDrop.over");
   async function load(background=false){
     if(!background){document.querySelectorAll(".itemdlg").forEach(x=>x.remove());document.body.style.overflow=""}
@@ -730,8 +736,8 @@ async function adminBoot(){
       if(!S.data)await importBrowserPlan(data);
       if(request!==generation)return;
       if(background&&!canRefresh())return;
-      // Personal portal titles can be edited independently of the vault source.
-      for(const i of data.items)if(i.person_slug==="mine"&&i.title){
+      // Keep the source line available beside an edited display title.
+      for(const i of data.items)if((i.person_slug==="mine"||i.managed_fields)&&i.title){
         i.originalText=i.vault_text;
         i.vault_text=i.title;
       }
@@ -808,7 +814,7 @@ async function adminBoot(){
     const search=h("input",{type:"search",placeholder:"Search backlog","aria-label":"Search backlog",value:backlogQuery,oninput:draw});
     function draw(){
       backlogQuery=search.value;
-      const matches=backlog.filter(i=>[i.vault_text,...(i.tags||[])].join(" ").toLowerCase().includes(backlogQuery.trim().toLowerCase()));
+      const matches=backlog.filter(i=>[i.vault_text,i.originalText,...(i.tags||[])].join(" ").toLowerCase().includes(backlogQuery.trim().toLowerCase()));
       rows.replaceChildren(...(matches.length?matches.map(taskRow):[h("p",{class:"sub",text:backlog.length?"No matching tasks.":"No more open tasks."})]));
     }
     draw();
@@ -944,7 +950,7 @@ async function adminBoot(){
     filters.className="filters";filters.removeAttribute("style");
     const viewSeg=h("div",{class:"seg",role:"group","aria-label":"View"},[["board","Board"],["cards","Cards"],["table","Table"]].map(([v,t])=>h("button",{"aria-pressed":String(S.view===v),onclick:()=>{S.view=v;save();render()}},icon(v),t)));
     const board=S.view==="board";
-    const matches=mine.filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q));
+    const matches=mine.filter(i=>!q||((all?pname[i.person_slug]+" ":"")+i.vault_text+" "+(i.originalText||i.title||"")+" "+(i.tags||[]).map(t=>"#"+t).join(" ")+(i.priority?" p"+i.priority:"")).toLowerCase().includes(q));
     const list=matches.filter(board?(i=>i.status!=="dropped"):(tabs[S.tab]||tabs.any))
       .sort((a,b)=>(a.priority||9)-(b.priority||9));
     const COLS={who:{t:"Person",v:i=>pname[i.person_slug]==="JF (my to-dos)"?"Me":pname[i.person_slug]||""},item:{t:"Item",v:i=>i.vault_text.toLowerCase()},
@@ -1225,8 +1231,59 @@ async function adminBoot(){
         e.preventDefault();e.stopPropagation();
         const parent=e.currentTarget.closest(".itemdlg");
         const target={item_id:i.id,revision:i.revision};
+        const owner=slug=>slug==="mine"?"Me":S.data.people.find(p=>p.slug===slug)?.name||slug;
+        const describe=t=>owner(t.person_slug)+" · "+(t.title||t.vault_text);
+        const others=S.data.items.filter(t=>t.id!==i.id);
         const input=h("textarea",{maxlength:3000,required:true,"aria-label":"Instructions",
-          placeholder:i.shared?"Summarize the discussion and draft a reply.":"Set priority to P1 and move the due date to Friday."});
+          placeholder:"Split this into three tasks, or compare it with an attached task…"});
+        const history=h("div",{class:"history",text:"Loading…"});
+        const archive=h("details",{},h("summary",{text:"Private history"}),history);
+        const selected=new Set(),linked=new Set();
+        const choices=h("div",{class:"choices"});
+        const summary=h("summary");
+        const search=h("input",{type:"search",placeholder:"Search by task or person","aria-label":"Find tasks"});
+        const draw=()=>{
+          summary.textContent="Attach related tasks · "+selected.size+"/5";
+          const q=search.value.trim().toLowerCase();
+          const rows=others.filter(t=>selected.has(t.id)||describe(t).toLowerCase().includes(q))
+            .sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||Number(linked.has(b.id))-Number(linked.has(a.id)));
+          choices.replaceChildren(...rows.map(t=>h("label",{},h("input",{type:"checkbox",checked:selected.has(t.id),
+            disabled:selected.size>=5&&!selected.has(t.id),onchange:e=>{
+              if(e.target.checked)selected.add(t.id);else selected.delete(t.id);draw();
+            }}),(linked.has(t.id)?"Linked · ":"")+describe(t))));
+        };
+        search.oninput=draw;
+        search.onkeydown=e=>{if(e.key==="Enter")e.preventDefault()};
+        const attach=h("details",{},summary,search,choices);
+        const linkedBox=h("div",{class:"row"});
+        draw();
+        const showHistory=async(offset=0)=>{
+          try{
+            const {turns,links}=await call("ai_history",{...target,offset});
+            if(!offset){
+              history.replaceChildren();
+              linkedBox.replaceChildren();
+              for(const link of links){
+                const t=others.find(t=>t.id===link.id);
+                if(!t||linked.has(t.id))continue;
+                linked.add(t.id);
+                linkedBox.append(h("button",{type:"button",class:"linkish",text:"Linked · "+describe(t),onclick:()=>{
+                  dlg.close();if(parent)parent.querySelector(".previewbar button").click();openItem(t,owner(t.person_slug));
+                }}));
+              }
+              draw();
+            }
+            if(!turns.length&&!offset)history.textContent="No saved conversations yet.";
+            for(const t of turns){
+              const fields=Object.entries(t.proposal).filter(([k,v])=>k!=="answer"&&v!=null&&(!Array.isArray(v)||v.length||k==="tags"));
+              history.append(h("article",{},h("small",{text:fmtDT(t.created_at,"en")+(t.applied_at?" · Applied":fields.length?" · Not applied":"")}),
+                h("div",{},h("b",{text:"You · "}),t.instruction),h("div",{},h("b",{text:"AI · "}),t.proposal.answer),
+                fields.length?h("details",{},h("summary",{text:"Proposed changes"}),fields.map(([k,v])=>h("div",{text:k+" · "+
+                  (k==="create"?v.map(c=>owner(c.owner)+" — "+c.text).join("\n"):k==="relate"?v.map(id=>others.find(o=>o.id===id)?.vault_text||"Unavailable").join("\n"):String(v)||"Clear")}))):null));
+            }
+            if(turns.length===100)history.append(h("button",{type:"button",text:"Older messages",onclick:e=>{e.currentTarget.remove();showHistory(offset+100)}}));
+          }catch{history.textContent="Couldn’t load history. Close and reopen to retry."}
+        };
         const result=h("div",{class:"result","aria-live":"polite"});
         const ask=h("button",{class:"primary",type:"submit",text:"Ask AI"});
         const cancel=h("button",{type:"button",text:"Close",onclick:()=>dlg.close()});
@@ -1234,6 +1291,7 @@ async function adminBoot(){
           onkeydown:e=>e.stopPropagation(),oncancel:e=>{if(cancel.disabled)e.preventDefault()}});
         const fail=err=>{
           result.textContent=({stale:"This item changed. Close and refresh before trying again.",
+            reload:"Reload the portal to use the new review flow.",
             ai_unconfigured:"Ask AI needs a server API key. Contact the portal administrator.",
             unknown_action:"The portal server needs an update to enable Ask AI.",
             ai_failed:"Couldn’t get a valid answer. Try again or rephrase your instructions."})[err.code]||"Couldn’t confirm the request. Refresh to check the item.";
@@ -1244,12 +1302,16 @@ async function adminBoot(){
           const instruction=input.value.trim();
           if(!instruction||ask.disabled)return;
           ask.disabled=input.readOnly=true;
+          attach.open=false;
+          attach.hidden=true;
           result.textContent="Reading this item and its discussion…";
           try{
-            const {edit}=await call("ask_item",{...target,instruction});
+            const {edit,turn_id}=await call("ask_item",{...target,instruction,context_ids:[...selected]});
             if(!dlg.open)return;
+            linked.clear();showHistory();
+            input.value="";
             result.replaceChildren(h("div",{text:edit.answer}));
-            const fields={title:"Portal title",priority:"Priority",tags:"Tags",status:"Status",due:"Due date",reply:"Reply to teammate"};
+            const fields={title:"Title",priority:"Priority",tags:"Tags",status:"Status",due:"Due date",reply:"Reply to teammate"};
             const display=(k,v)=>k==="tags"?(v||[]).join(", ")||"None":k==="status"?T.en.st[v]||v:k==="priority"&&v?"P"+v:v||"None";
             let changes=0;
             for(const [k,label] of Object.entries(fields)){
@@ -1258,13 +1320,26 @@ async function adminBoot(){
               result.append(h("p",{},h("strong",{text:label}),"\n",k==="reply"?"":display(k,current)+" → ",display(k,edit[k])));
               changes++;
             }
+            for(const c of edit.create){
+              const list=LISTS.find(([v])=>v===c.list)?.[1]||owner(c.owner);
+              result.append(h("p",{},h("strong",{text:"New private task · "+list}),"\n"+c.text));changes++;
+            }
+            if(edit.reassign){
+              result.append(h("p",{},h("strong",{text:"Reassign to "+owner(edit.reassign)}),
+                "\nCreate a private open copy"+(edit.reassign==="mine"?" in Chlorum · This week":"")+" with the same priority, tags and due date. Archive and unshare the original. Its discussion stays there."+
+                (i.linked_id?" Stop mirroring status with the linked item.":"")));changes++;
+            }
+            for(const id of edit.relate){
+              const t=others.find(o=>o.id===id);
+              result.append(h("p",{text:"Link to "+(t?describe(t):"Unavailable task")}));changes++;
+            }
             if(!changes)return;
             if(i.shared)result.append(h("p",{text:"Your teammate can see title, status, due date and reply changes."}));
             if(i.linked_id&&edit.status)result.append(h("p",{text:"Status also changes on the linked task."}));
             const apply=h("button",{type:"button",class:"primary",text:edit.reply?"Apply and send reply":"Apply changes",onclick:async()=>{
               apply.disabled=ask.disabled=cancel.disabled=input.readOnly=true;
               try{
-                await call("apply_item",{...target,edit});
+                await call("apply_item",{...target,turn_id});
                 dlg.close();
                 if(parent)parent.querySelector(".previewbar button").click();
                 toast("Changes saved");await load();
@@ -1272,12 +1347,13 @@ async function adminBoot(){
             }});
             result.append(apply);
           }catch(err){fail(err)}
-          finally{ask.disabled=input.readOnly=false}
+          finally{ask.disabled=input.readOnly=attach.hidden=false}
         };
         dlg.append(h("form",{onsubmit:submit},h("strong",{text:i.title||i.vault_text}),
-          h("p",{class:"sub",text:"OpenAI receives your instructions, this item and its discussion. Review changes before saving. Title and due date edits apply in the portal only."}),
+          h("p",{class:"sub",text:"Only you see this chat. OpenAI receives this item, its discussion, recent chat, team names and attached task details. Review changes before saving."}),
+          linkedBox,archive,attach,
           input,result,h("div",{class:"row"},ask,cancel)));
-        document.body.append(dlg);dlg.showModal();input.focus();
+        document.body.append(dlg);dlg.showModal();input.focus();showHistory();
       }});
   }
   function adminCard(i,who){

@@ -26,12 +26,17 @@ For deployment, apply `supabase/daily-plan.sql` after the existing schema and sy
 
 ## Ask AI
 
-Admin users can ask about a single item, review proposed edits and apply them together. The server sends the instruction, selected item fields and its discussion to OpenAI when the user clicks Ask AI in the dialog. Instructions and private answers stay out of the discussion. A confirmed reply posts as JF on a shared item.
+In the admin portal, choose **Ask AI** on a personal or team item. Ask a question, request edits, split the work into smaller tasks or attach up to five tasks for comparison. Ask to link attached tasks to keep a shortcut in both dialogs. Nothing changes on the task until you review the proposal and apply it.
 
-Configure the Supabase Edge Function secret `OPENAI_API_KEY`. Ask AI defaults to `gpt-6.1-terra` with low reasoning effort. Set `OPENAI_MODEL` to override the model. Other models use their own default reasoning settings and must support Responses API structured outputs.
+- **Private history** saves successful prompts, answers, proposed edits and their application state per admin and item. The dialog shows the latest 100 with paging. Earlier requests made before the upgrade cannot be recovered. OpenAI receives the instruction, selected item and discussion, team names and slugs, the last 12 exchanges and attached task fields. The vault sync and teammates have no access to the private conversation.
+- **Create or split** adds up to ten private tasks and links them back to the source. Splitting keeps the original open unless you request a status change. **Reassign** archives and unshares the original, detaches any mirrored status and makes a private open copy with priority, tags and due date. The old discussion stays on the original. Share the new task separately when ready.
+- **Apply** uses the stored proposal and checks the item's revision inside a transaction. A confirmed reply posts as JF. If the item changed, refresh and ask again.
 
-Deploy the entire `equipe-portal` function with its existing authentication settings before publishing the frontend. No schema migration is required. Never put the key in GitHub Pages.
+### Deployment
 
-Personal titles override the displayed portal text. Team titles edit what the teammate sees when shared. The original vault line stays intact. Due dates are portal edits and may be replaced by the vault sync. Priority, tags and status use existing sync behavior, including linked status changes. Refresh and ask again if the item changed during review.
+1. Apply `supabase/assistant.sql` after the existing sync role, assignment and priority migrations. This adds private tables and Obsidian sync state.
+2. Configure the Supabase Edge Function secret `OPENAI_API_KEY`. The default model is `gpt-6.1-terra` with low reasoning effort. An optional `OPENAI_MODEL` override must support Responses API structured outputs. Never put secrets in GitHub Pages.
+3. Deploy the full `equipe-portal` function with existing personal-link authentication settings. Publish the frontend and reload previously open tabs.
+4. Update the weekday Team Portal Sync routine to use the matching LifeWiki helper and routine prompt. Run `fields` after matching newly added tasks, then `fields --ack` only against the published checkout. The helper writes indented **Portal title** and **Portal due** lines on managed tasks. Edit these in Obsidian to send changes back. Dates use YYYY-MM-DD and a blank due field clears the date. Original checkbox wording and links stay intact. Conflicts need manual review. The existing sync still handles tags, priority and completion. Reopening a completed item still requires unticking it in Obsidian.
 
 Run `deno test supabase/functions/equipe-portal/assistant_test.ts` for offline tests.
