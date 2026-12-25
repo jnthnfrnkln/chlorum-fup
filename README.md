@@ -46,3 +46,13 @@ In the admin portal, choose **Ask AI** on a personal or team item. Ask a questio
 The existing weekday routine matches newly added tasks to checkboxes and handles tags, priority and completion. Once a task has a permanent key, the field runner writes indented **Portal title** and **Portal due** lines for managed tasks. Edit those fields in Obsidian to send changes back. Dates use YYYY-MM-DD and a blank due field clears the date. Leave the original checkbox wording and links intact. Conflicts need manual review. Reopening a completed item still requires unticking it in Obsidian.
 
 Run `deno test supabase/functions/equipe-portal/assistant_test.ts` for offline tests.
+
+### Independent Windows field sync
+
+The optional restricted transport removes the daily job's dependence on a Supabase management login. It requires the updated Edge Function and the matching private LifeWiki runner. It does not replace the personal-link login, Claude's weekday job or the account required for deployments.
+
+1. Keep the current runner installed until the new endpoint is verified. Install the private `vault_transport.py` in the Windows job directory outside both repositories. Run it as the scheduled Windows user. It creates the device key with Windows DPAPI and prints only its SHA-256 fingerprint. Never commit the device file.
+2. Set the project's `VAULT_SYNC_SHA256` function secret to that fingerprint. Deploy the entire function retaining the portal's personal-link authentication configuration. Check that anonymous calls fail and the registered job can read `vault_fields`.
+3. Activate the matching `portal_fields.py`, run the Windows task and confirm successful completion in the job log. Remove the fingerprint to revoke field access. A replacement Windows device or user needs a new key and fingerprint.
+
+Only already matched, managed items are eligible. The sync can read matching metadata and acknowledge title and due date changes against an exact row revision. It cannot submit SQL, read messages or use admin actions with this key.

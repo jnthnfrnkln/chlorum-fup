@@ -53,6 +53,36 @@ Deno.serve(async (req) => {
   let body: Record<string, any>;
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
 
+  // The Windows job has no SQL or admin session access. Only managed fields
+  // on already matched checkboxes can be read or acknowledged.
+  if (body.action === "vault_fields" || body.action === "vault_ack") {
+    const secret = req.headers.get("x-vault-key") ?? "";
+    if (!/^[0-9a-f]{64}$/.test(secret)) return json({error:"unauthorized"},401);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+    const hex = Array.from(new Uint8Array(digest), b=>b.toString(16).padStart(2,"0")).join("");
+    if (!sameKey(hex, Deno.env.get("VAULT_SYNC_SHA256") ?? "")) return json({error:"unauthorized"},401);
+    if (body.action === "vault_fields") {
+      const rows = await sql`select id,person_slug,vault_key,shared,title,due::text,ai_reassigned,status,
+        ai_vault_base,xmin::text rev from equipe.items where ai_vault_base is not null
+        and vault_key not like 'new:%' and status <> 'gone_from_vault'`;
+      return json({rows});
+    }
+    const {id,rev,title,due} = body;
+    if (typeof id!=="string" || typeof rev!=="string" ||
+        (title!==null && (typeof title!=="string" || !title.trim() || title.length>2000 || /[\r\n\0]/.test(title))) ||
+        (due!==null && (typeof due!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(due) ||
+          !Number.isFinite(Date.parse(due)) || !new Date(due).toISOString().startsWith(due))))
+      return json({error:"invalid_fields"},400);
+    const rows=await sql`update equipe.items set
+      title_local=case when title is distinct from ${title}::text then null else title_local end,
+      report_unread=report_unread or (shared and (title is distinct from ${title}::text or due is distinct from ${due}::date)),
+      title=${title},due=${due}::date,ai_vault_base=${sql.json({title,due})},updated_at=now()
+      where id=${id}::uuid and xmin::text=${rev} and ai_vault_base is not null
+        and vault_key not like 'new:%' and status <> 'gone_from_vault'
+        and (not shared or ${title}::text is not null) returning id`;
+    return json({rows});
+  }
+
   const syncKey = req.headers.get("x-sync-key") ?? "";
   if (syncKey) {
     if (!sameKey(syncKey, SYNC_KEY)) return json({ error: "bad_sync_key" }, 401);
