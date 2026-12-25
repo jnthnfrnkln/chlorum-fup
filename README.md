@@ -41,18 +41,14 @@ In the admin portal, choose **Ask AI** on a personal or team item. Ask a questio
 1. Apply `supabase/assistant.sql` and `supabase/workspace-ai.sql` after the existing sync role, assignment, daily plan and priority migrations. This adds private tables and Obsidian sync state.
 2. Configure the Supabase Edge Function secret `OPENAI_API_KEY`. The default model is `gpt-6.1-terra` with low reasoning effort. An optional `OPENAI_MODEL` override must support Responses API structured outputs. Never put secrets in GitHub Pages.
 3. Deploy the full `equipe-portal` function with existing personal-link authentication settings. Publish the frontend and reload previously open tabs.
-4. The Windows task **Chlorum Portal Fields** runs daily at 08:35 São Paulo time while JF is signed in, with missed runs enabled. It uses the signed-in Supabase and Git CLIs and a dedicated LifeWiki checkout. The private repository contains the runner and tests alongside the morning sync helper. The task records its results in `%LOCALAPPDATA%\ChlorumPortalSync\sync.log`.
+4. The private LifeWiki repository runs **Chlorum Portal Fields** on GitHub Actions daily at 11:35 UTC (08:35 São Paulo). See the Actions tab for logs and manual runs. The workflow checks out main, runs merge tests, validates changed tasks and verifies publication before acknowledging changes in Supabase. It does not require a desktop session or CLI login.
 
 The existing weekday routine matches newly added tasks to checkboxes and handles tags, priority and completion. Once a task has a permanent key, the field runner writes indented **Portal title** and **Portal due** lines for managed tasks. Edit those fields in Obsidian to send changes back. Dates use YYYY-MM-DD and a blank due field clears the date. Leave the original checkbox wording and links intact. Conflicts need manual review. Reopening a completed item still requires unticking it in Obsidian.
 
 Run `deno test supabase/functions/equipe-portal/assistant_test.ts` for offline tests.
 
-### Independent Windows field sync
+### Cloud field sync credentials
 
-The optional restricted transport removes the daily job's dependence on a Supabase management login. It requires the updated Edge Function and the matching private LifeWiki runner. It does not replace the personal-link login, Claude's weekday job or the account required for deployments.
-
-1. Keep the current runner installed until the new endpoint is verified. Install the private `vault_transport.py` in the Windows job directory outside both repositories. Run it as the scheduled Windows user. It creates the device key with Windows DPAPI and prints only its SHA-256 fingerprint. Never commit the device file.
-2. Set the project's `VAULT_SYNC_SHA256` function secret to that fingerprint. Deploy the entire function retaining the portal's personal-link authentication configuration. Check that anonymous calls fail and the registered job can read `vault_fields`.
-3. Activate the matching `portal_fields.py`, run the Windows task and confirm successful completion in the job log. Remove the fingerprint to revoke field access. A replacement Windows device or user needs a new key and fingerprint.
+Store a random 32-byte key encoded as 64 lowercase hexadecimal characters in the private LifeWiki Actions secret `CHLORUM_VAULT_KEY`. Set the Supabase function secret `VAULT_SYNC_SHA256` to the SHA-256 hex digest of the 64-character string without a trailing newline. Keep the key out of the portal repository. To rotate it, replace both settings and manually run the workflow. Removing the fingerprint revokes all copies of the key.
 
 Only already matched, managed items are eligible. The sync can read matching metadata and acknowledge title and due date changes against an exact row revision. It cannot submit SQL, read messages or use admin actions with this key.
