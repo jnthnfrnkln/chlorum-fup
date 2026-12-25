@@ -191,6 +191,7 @@ button.linkish{border:0;background:none;padding:0;height:auto;font-weight:inheri
 .cgroup h3{font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 6px 2px;display:flex;gap:6px}.cgroup h3 .n{color:var(--faint);font-weight:500;font-variant-numeric:tabular-nums}
 .cgroup{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:4px;box-shadow:var(--shadow)}
 .cgroup h3{padding:8px 10px 2px}
+.cgroup summary{padding:10px 12px;color:var(--muted);font-weight:650;font-size:13px;cursor:pointer}
 .crow{display:flex;width:100%;height:auto;min-height:40px;gap:10px;align-items:flex-start;text-align:left;border:0;background:transparent;border-radius:7px;padding:9px 10px;font-weight:400;font-size:13.5px;line-height:1.45;color:var(--muted);white-space:normal}
 .crow:hover{background:var(--sunk)}
 .crow .cmark{flex:0 0 18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--ok-bg);color:var(--ok);margin-top:1px}
@@ -753,6 +754,10 @@ async function adminBoot(){
       if(request!==generation)return;
       if(background&&!canRefresh())return;
       // Keep the source line available beside an edited display title.
+      for(const i of data.items)if(i.person_slug==="mine"&&["done","dropped"].includes(i.status)){
+        i.tags=(i.tags||[]).filter(tag=>tag!=="stale");
+        i.vault_text=i.vault_text.replace(/^(\[COS\]\s*)⚠\s*stale:\s*/i,"$1");
+      }
       for(const i of data.items)if((i.person_slug==="mine"||i.managed_fields)&&i.title){
         i.originalText=i.vault_text;
         i.vault_text=i.title;
@@ -941,13 +946,17 @@ async function adminBoot(){
     const allTags=[...new Set(scope.flatMap(i=>i.tags||[]))].sort();
     const q=S.q.trim().toLowerCase();
     const isClosed=i=>["done","dropped"].includes(i.status);
-    const tabs={any:i=>!isClosed(i),updates:i=>Seen.isNew(i)||i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status),
+    const tabs={any:i=>!isClosed(i),
+      stale:i=>!isClosed(i)&&((i.tags||[]).includes("stale")||/^\[COS\]\s*⚠\s*stale:/i.test(i.originalText||i.vault_text)),
+      updates:i=>i.jf_unread||["needs_jf","done_proposed","blocked"].includes(i.status)||
+        (Seen.isNew(i)&&(i.person_slug!=="mine"||!isClosed(i))),
       shared:i=>i.shared&&!["done","dropped"].includes(i.status),
       unshared:i=>!i.shared&&!["done","dropped"].includes(i.status),
       closed:isClosed};
     if(p.slug==="mine")delete tabs.unshared; // same as "All open" for my own list
+    else delete tabs.stale;
     if(!tabs[S.tab])S.tab="any";
-    const labels={any:"All open",updates:"Needs attention",shared:"Shared",unshared:p.slug==="mine"?"Open":"Not shared",closed:"Closed"};
+    const labels={any:"All open",stale:"Stale",updates:"Needs attention",shared:"Shared",unshared:p.slug==="mine"?"Open":"Not shared",closed:"Closed"};
     // multi-select filters: tick any number of values per column
     const msel=(label,key,opts)=>{const d=h("details",{class:"msel"+(F[key].length?" on":""),open:S.open===key},
         h("summary",{text:F[key].length?`${label}: ${F[key].length===1?(opts.find(o=>o[0]===F[key][0])||[0,F[key][0]])[1]:F[key].length+" selected"}`:`Any ${label.toLowerCase()}`}),
@@ -1032,8 +1041,12 @@ async function adminBoot(){
           who?h("span",{class:"cwho",text:who}):null,
           h("span",{class:"cdate",text:d?fmtDate(d,"en"):""})),askAI(i)),
         open?adminCard(i,who):null)};
-    return h("div",{class:"closed"},groups.filter(g=>g[1].length).map(([t,its])=>h("section",{class:"cgroup"},
-      h("h3",{},t,h("span",{class:"n",text:String(its.length)})),its.map(row))));
+    return h("div",{class:"closed"},groups.filter(g=>g[1].length).map(([t,its])=>{
+      if(S.person==="mine"&&t==="Done earlier")return h("details",{class:"cgroup",
+        open:!!S.q||Object.values(S.f).some(f=>f.length)||its.some(i=>i.id===S.exp)},
+        h("summary",{text:t+" ("+its.length+")"}),its.map(row));
+      return h("section",{class:"cgroup"},h("h3",{},t,h("span",{class:"n",text:String(its.length)})),its.map(row));
+    }));
   }
   // Table view: click a header to add it to the sort (asc, then desc, then off); several columns sort in the order clicked.
   function table(list,all,COLS){
